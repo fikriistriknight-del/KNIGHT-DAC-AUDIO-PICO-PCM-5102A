@@ -1,3 +1,26 @@
+## 0.8.2
+- Nomor versi dinaikkan; osiloskop KAD dan cari kurva squig.link (tahap 5).
+
+## Perbaikan bug nada uji dan perintah (tahap 4) — BELUM di-compile untuk Pico, BELUM diuji di hardware
+- GEN jalan tanpa musik, juga saat Bit-Perfect/bypass. GEN kini tidak lewat DSP (EQ/balance/limiter tidak memengaruhinya).
+- GEN selalu 48 kHz: frekuensi benar dan mati sendiri 60 detik, juga bila HP di 96 kHz.
+- Selama TEST/GEN, audio dari HP dibuang (tidak ada sisa lama saat musik kembali).
+- "OUT" dengan argumen salah dibalas ERR.
+
+## Maskot semangat 96 kHz (tahap 3) — BELUM diuji di hardware
+- Musik 96 kHz jalan dan tidak mute: ekspresi semangat, di volume berapa pun (halaman Classic). Panik tetap diutamakan.
+- Hening lebih dari 3 detik (pause) = kembali ke aturan lama. 44,1/48 kHz tidak berubah.
+- File: src/maskot_logic.h, src/ui_display.h; tes di tests/test_rate_vu.cpp.
+
+## Perbaikan klik (tahap 1) — BELUM diuji di hardware
+- Fade-in/out 8 ms: stop/pause, mute, buffer hampir habis/kosong, clear() USB, TEST ON/OFF, juga di Bit-Perfect.
+- Stop stream: sisa buffer dipakai untuk fade dulu, baru dibuang.
+- Dither +/-1 LSB 24-bit setelah 256 frame hening (cegah auto-mute PCM5102A); isi hening DMA juga bukan nol. Hanya mode I2S.
+- Underrun: langsung isi ulang buffer ~50 % sebelum bunyi lagi (dulu menunggu 45 ms).
+- Kode baru src/anti_click.h, tes tests/test_anti_click.cpp.
+- Ganti sample rate hanya setelah stabil 200 ms (senyap selama menunggu) — src/rate_gate.h.
+- VU di OLED dan web dikompensasi terhadap volume HP (maks. 60 dB) — src/vu_comp.h. Maskot dan Audio Detection tidak berubah.
+
 ## KnightOS 0.8.1 — perbaikan bug
 - Efek Transient: overflow int32 yang membuat volume anjlok sekitar 9 dB pada hentakan keras.
 - AI: Bit-Perfect ON/OFF yang menaikkan level kini wajib persetujuan.

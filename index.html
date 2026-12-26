@@ -3,7 +3,7 @@
 <html lang="id">
 <head>
   <meta charset="UTF-8" />
-  <meta name="kd-version" content="0.8.1" />
+  <meta name="kd-version" content="0.8.2" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="theme-color" content="#0a0f1e" />
   <title>KNIGHT DAC // RP2040</title>
@@ -593,6 +593,7 @@
     <div class="kv"><span>Preamp profil (dB)</span><input id="aiProfPre" type="number" min="-24" max="6" step="0.5" value="0" aria-label="Preamp profil dB" style="width:90px;background:#000;color:#fff;border:1px solid #fff;padding:6px;min-height:36px" /></div>
     <div class="kv"><span>Kompensasi preamp otomatis (saran)</span><input id="aiProfAutoPre" type="checkbox" checked aria-label="Kompensasi preamp" style="width:22px;height:22px" /></div>
     <div class="ctrl-block"><div class="ctrl-name">Target custom (baris: frekuensi, dB — relatif)</div><textarea id="aiProfTarget" rows="4" placeholder="31, 0&#10;1000, 0&#10;3000, 4&#10;10000, 0" aria-label="Target custom" style="width:100%;box-sizing:border-box;background:#000;color:#fff;border:1px solid #fff;padding:8px;min-height:40px;font:inherit;text-transform:none"></textarea></div>
+    <div class="ctrl-block" id="squigBox"></div>
     <div class="ctrl-block"><div class="ctrl-name">Pengukuran IEM (CSV: frekuensi, dB)</div><textarea id="aiProfMeas" rows="4" placeholder="tempel hasil pengukuran IEM Anda (min. 24 titik, ≤60 Hz sampai ≥10 kHz)" aria-label="Pengukuran IEM" style="width:100%;box-sizing:border-box;background:#000;color:#fff;border:1px solid #fff;padding:8px;min-height:40px;font:inherit;text-transform:none"></textarea></div>
     <div class="ctrl-block"><input id="aiProfSource" type="text" maxlength="60" placeholder="Sumber pengukuran (mis. rig sendiri / situs)" aria-label="Sumber pengukuran" style="width:100%;box-sizing:border-box;background:#000;color:#fff;border:1px solid #fff;padding:8px;min-height:40px;font:inherit;text-transform:none" /></div>
     <div class="kv"><span>Saya konfirmasi data ini pengukuran IEM ini</span><input id="aiProfMeasOk" type="checkbox" aria-label="Konfirmasi pengukuran" style="width:22px;height:22px" /></div>
@@ -710,6 +711,7 @@
 </div>
 <script src="./ai_center.js"></script>
 <script src="./iem_profile.js"></script>
+<script src="./squig.js"></script>
 <script src="./assistant.js"></script>
 <script src="./ai_ctrl.js"></script>
 <script src="./diag.js"></script>

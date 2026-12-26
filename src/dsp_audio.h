@@ -543,6 +543,8 @@ private:
 
       g_shared.vuLeftMilli.store(lMilli);
       g_shared.vuRightMilli.store(rMilli);
+      g_shared.vuLeftPeakQ27.store(vuPeakL);
+      g_shared.vuRightPeakQ27.store(vuPeakR);
       g_shared.limiterGr01dB.store(limLastGr01dB);
 
       vuPeakL = (vuPeakL * 3) >> 2;

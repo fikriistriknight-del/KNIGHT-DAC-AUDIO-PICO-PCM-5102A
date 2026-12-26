@@ -17,7 +17,7 @@
   };
   const fb = FX.map((f, i) => mk(f[1], () => kd.sendCmd(f[0] + ((bits >> i) & 1 ? ' OFF' : ' ON'))));
   const note = document.createElement('div');
-  note.textContent = 'Nada uji (putar musik dulu, volume kecil; mati sendiri 60 detik):';
+  note.textContent = 'Nada uji (tidak perlu memutar musik; volume kecil; mati sendiri 60 detik):';
   box.appendChild(note);
   const gb = GEN.map((g) => mk(g, () => kd.sendCmd('GEN ' + g)));
   const draw = () => {

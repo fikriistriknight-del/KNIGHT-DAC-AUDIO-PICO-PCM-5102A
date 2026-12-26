@@ -27,11 +27,19 @@ static bool kadSetOn(bool on) {
     adc_init(); adc_gpio_init(26); adc_gpio_init(27);
     g_kadAbortHook = kadAbort;
   }
-  if (!on) { kadAbort(); s_kadRxMv[0] = s_kadRxMv[1] = 0; }
+  if (!on) { kadAbort(); s_kadRxMv[0] = s_kadRxMv[1] = 0; g_scopeOn = false; }
   if (on != g_kad.on) g_kad.reset();
   g_kad.on = on;
   if (!on) g_kad.hw = false;
   g_kad.rules = KAD_SILENT | KAD_CLIP | KAD_NOISE;   // timpang/tertukar butuh RMS dari jalur audio: tidak dipakai
+  return true;
+}
+
+// Osiloskop menumpang tangkapan KAD; hanya bisa ON kalau KAD ON.
+static bool scopeSetOn(bool on) {
+  if (on && !g_kad.on) return false;
+  if (on != g_scopeOn) { memset(g_scopeL, 0, sizeof g_scopeL); memset(g_scopeR, 0, sizeof g_scopeR); }
+  g_scopeOn = on;
   return true;
 }
 
@@ -62,6 +70,7 @@ static void kadService() {
   }
   if (dma_channel_is_busy(s_kadDma)) return;
   kadAbort();
+  if (g_scopeOn) kadScopeExtract(s_kadBuf, KAD_PAIRS, g_scopeL, g_scopeR);
 
   KadIn in = {};
   float* mean[2] = { &in.meanL, &in.meanR }; float* rms[2] = { &in.rxL, &in.rxR };

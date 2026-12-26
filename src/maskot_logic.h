@@ -4,15 +4,22 @@
 // Panik HANYA bila status proteksi WARN/ACTIVE. Semangat & panik tidak menambah hitungan di jalur audio: hanya VU yang sudah ada.
 enum { MK_NORMAL = 0, MK_KEDIP, MK_PANIK1, MK_PANIK2, MK_NGANTUK, MK_TIDUR1, MK_TIDUR2, MK_SEMANGAT1, MK_SEMANGAT2 };
 struct MaskotState {
-  uint32_t quietAt = 0, panicUntil = 0, hypeUntil = 0;
+  uint32_t quietAt = 0, panicUntil = 0, hypeUntil = 0, hiUntil = 0;
   bool quiet = false;
-  uint8_t step(uint32_t now, bool playing, uint32_t vu, bool warn) {
-    const bool q = !playing || vu < 5U;
+  // hiRes : musik 96 kHz jalan (stream aktif, tidak mute, bukan nada tes)
+  // hiSound : ada suara (VU sudah dikompensasi volume HP), atau volume terlalu kecil untuk dinilai
+  uint8_t step(uint32_t now, bool playing, uint32_t vu, bool warn, bool hiRes = false, bool hiSound = false) {
+    // Semangat 96 kHz: ditahan 3 dtk melewati jeda pendek; langsung lepas saat stop/mute/ganti rate.
+    if (!hiRes) hiUntil = 0;
+    else if (hiSound) hiUntil = (now + 3000U) | 1U;
+    if (hiUntil && (int32_t)(hiUntil - now) <= 0) hiUntil = 0;
+    const bool q = !hiUntil && (!playing || vu < 5U);
     if (q && !quiet) quietAt = now;
     quiet = q;
     if (warn) panicUntil = (now + 2000U) | 1U;            // ditahan 2 detik agar terbaca
     if (panicUntil && (int32_t)(panicUntil - now) <= 0) panicUntil = 0;
     if (panicUntil) return (uint8_t)(MK_PANIK1 + ((now / 300U) & 1U));
+    if (hiUntil) { hypeUntil = 0; return (uint8_t)(MK_SEMANGAT1 + ((now / 300U) & 1U)); }
     // Semangat: VU kencang (>= 600 permil); ditahan 1,5 dtk agar tidak berkedip-kedip. Panik tetap diutamakan.
     if (q) hypeUntil = 0;
     else if (vu >= 600U) hypeUntil = (now + 1500U) | 1U;

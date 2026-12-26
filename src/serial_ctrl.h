@@ -257,6 +257,26 @@ private:
       sendLine(io, isWeb, j);
       return;
     }
+    if (strcmp(cmd, "SCOPE") == 0) {
+      if (nTok >= 2) {
+        const bool on = isOnStr(tok[1]);
+        if (!on && strcasecmp(tok[1], "OFF") != 0 && strcmp(tok[1], "0") != 0) { sendLine(io, isWeb, "ERR: SCOPE ON/OFF"); return; }
+        if (!scopeSetOn(on)) { sendLine(io, isWeb, "ERR: nyalakan dulu KAD ON"); return; }
+      }
+      static char j[1100];                  // statis: tidak membebani stack Core 0
+      int n = snprintf(j, sizeof j, "{\"t\":\"scope\",\"on\":%u,\"us\":10667", g_scopeOn ? 1U : 0U);
+      if (g_scopeOn) {
+        for (int c = 0; c < 2; c++) {
+          n += snprintf(j + n, sizeof j - n, ",\"%s\":[", c ? "r" : "l");
+          for (int k = 0; k < KAD_SCOPE_N; k++)
+            n += snprintf(j + n, sizeof j - n, k ? ",%d" : "%d", (int)(c ? g_scopeR : g_scopeL)[k]);
+          n += snprintf(j + n, sizeof j - n, "]");
+        }
+      }
+      snprintf(j + n, sizeof j - n, "}");
+      sendLine(io, isWeb, j);
+      return;
+    }
     if (strcmp(cmd, "GET_OLED") == 0) {
       sendOledJson(io, isWeb);
       return;
@@ -404,6 +424,8 @@ private:
         markConfigDirty();
         ui.wakeFromSleep();
         sendLine(io, isWeb, "OK: Output = PICO PWM");
+      } else {
+        sendLine(io, isWeb, "ERR: OUT PCM|I2S|PWM");
       }
       return;
     }
@@ -931,11 +953,13 @@ private:
 
   void sendVuJson(Stream& io, bool isWeb) {
     char json[256];
+    uint32_t vuL, vuR;
+    vuForDisplay(vuL, vuR, g_shared.pcmTestTone.load() || g_fx5Gen != GEN_OFF);
     snprintf(json, sizeof(json),
       "{\"t\":\"vu\",\"l\":%lu,\"r\":%lu,\"gr\":%lu,\"sr\":%lu,\"act\":%d,\"mute\":%d,\"test\":%d,\"dirty\":%d,"
       "\"ps\":%u,\"pr\":%u,\"dm\":%u,\"ld\":%lu,\"lv\":%d,\"lp\":%d}",
-      (unsigned long)g_shared.vuLeftMilli.load(),
-      (unsigned long)g_shared.vuRightMilli.load(),
+      (unsigned long)vuL,
+      (unsigned long)vuR,
       (unsigned long)g_shared.limiterGr01dB.load(),
       (unsigned long)g_shared.sampleRateHz.load(),
       g_shared.streamActive.load() ? 1 : 0,
@@ -1056,6 +1080,14 @@ private:
     snprintf(line, sizeof(line), "Reset  : %s (tahap %lu)", g_resetByWdt ? "WATCHDOG (hang terdeteksi)" : "normal",
              (unsigned long)g_resetCrumb);
     sendLine(io, isWeb, line);
+    if (g_hangValid && !g_crash.fault) {
+      hangLineAlive(line, sizeof(line), g_hang);
+      sendLine(io, isWeb, line);
+      hangLineSnap(line, sizeof(line), g_hang);
+      sendLine(io, isWeb, line);
+    }
+    snprintf(line, sizeof(line), "Uptime : %lu detik", (unsigned long)(millis() / 1000UL));
+    sendLine(io, isWeb, line);
     snprintf(line, sizeof(line), "CPU    : %lu.%03lu MHz (Auto Clock %s, Mode Aman %s)",
              (unsigned long)(g_shared.clkActualKhz.load() / 1000UL), (unsigned long)(g_shared.clkActualKhz.load() % 1000UL),
              g_sysCfg.clkAuto ? "ON" : "OFF", bootModeIsSafe(g_sysCfg.safeMode) ? "ON" : "OFF");
@@ -1147,7 +1179,7 @@ private:
     sendLine(io, isWeb, "VU ON/OFF | VUSENS <50..400> | BOOTMS <0..5000>");
     sendLine(io, isWeb, "SCR NORMAL/DIM/SLEEP/OFF | WAKE | BRI <10..100> | ROT <0/180>");
     sendLine(io, isWeb, "OLED LAYOUT <CLASSIC|VUPEAK|ANALYZER|INFO|SYSTEM|COMPACT|CUSTOM> | OLED TIMEOUT <dim> <sleep> | OLED CYCLE <0|3..60>");
-    sendLine(io, isWeb, "OLED PAGES <mask> | OLED INFO <mask> | OLED SENS <5..40> | OLED REFRESH <NORMAL|ECO|FAST> | OLED CUSTOM <i0..i3> | OLED MASKOT | OLED MROWS | KAD ON/OFF | OLED GET|DEFAULT | ANA ON/OFF");
+    sendLine(io, isWeb, "OLED PAGES <mask> | OLED INFO <mask> | OLED SENS <5..40> | OLED REFRESH <NORMAL|ECO|FAST> | OLED CUSTOM <i0..i3> | OLED MASKOT | OLED MROWS | KAD ON/OFF | SCOPE ON/OFF | OLED GET|DEFAULT | ANA ON/OFF");
     sendLine(io, isWeb, "PROT ON/OFF/RECOVER | PROTBYP ON/OFF | PROTAUTO ON/OFF | PROTREC <10..90> | PERF");
     sendLine(io, isWeb, "CLK | CLK ON/OFF | CLK BOOT | CLK RETRY | CLK <441|48|96> <MHz|BOOT> (100..312, hanya nilai valid PLL)");
     sendLine(io, isWeb, "SAFE ON/OFF (Mode Aman: boot berikutnya 240 MHz, tanpa overclock) | OC ON/OFF (setujui overclock saat boot, default OFF)");

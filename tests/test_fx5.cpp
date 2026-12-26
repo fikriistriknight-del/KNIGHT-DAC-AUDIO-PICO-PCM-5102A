@@ -13,5 +13,10 @@ int main(){
   g_fx5Bits=FX5_TRANS;
   { Fx5State t; for(int i=0;i<57600;i++){ int32_t x=i<48000?950000:95000000, a=x, b=x; t.process(a,b,false,100); if(i>=48000) assert(a>x/10*7); } }
   g_fx5Bits=0;
+  // Generator berdiri sendiri (dipakai di luar DSP): bersuara, lalu mati setelah 60 detik @48 kHz
+  { Fx5State t; int32_t l = 0, r = 0, pk = 0; g_fx5Gen = GEN_L;
+    for (uint32_t i = 0; i < 48000U * 60U; i++) { t.generate(GEN_L, l, r); if (l > pk) pk = l; assert(r == 0); }
+    assert(pk > 3000000 && g_fx5Gen == GEN_L);
+    t.generate(GEN_L, l, r); assert(l == 0 && g_fx5Gen == GEN_OFF); }
   puts("fx5 OK");
 }

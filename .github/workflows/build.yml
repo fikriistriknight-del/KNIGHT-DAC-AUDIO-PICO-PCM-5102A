@@ -1,7 +1,7 @@
 name: Build KNIGHT DAC RP2040 Firmware
 on: { push: { branches: [ main, master ] }, pull_request: { branches: [ main, master ] }, workflow_dispatch: {} }
 env:
-  FW_VERSION: "0.8.1"
+  FW_VERSION: "0.8.2"
 jobs:
   host-tests:
     name: Tes host (DSP, clock PLL, ring, drift)
@@ -41,6 +41,8 @@ jobs:
           { echo '### Paket PlatformIO yang terpasang'; echo '```'; cat pio-packages.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
       - name: Beri nama berversi
         run: cp .pio/build/pico/firmware.uf2 "knight-dac-v${FW_VERSION}.uf2"
+      - name: Simpan ELF (untuk membaca alamat PC saat macet)
+        run: cp .pio/build/pico/firmware.elf "knight-dac-v${FW_VERSION}.elf"
       - name: Upload Compiled UF2 Artifact
         uses: actions/upload-artifact@v4
         with:
@@ -48,4 +50,5 @@ jobs:
           path: |
             knight-dac-v${{ env.FW_VERSION }}.uf2
             pio-packages.txt
+            knight-dac-v${{ env.FW_VERSION }}.elf
           if-no-files-found: error

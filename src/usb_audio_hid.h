@@ -306,8 +306,8 @@ bool tud_audio_set_itf_cb(uint8_t rhport, tusb_control_request_t const* p_reques
     g_audioRing.clear();
     g_shared.streamActive.store(true);
   } else {
+    // Ring TIDAK di-clear di sini: Core 1 melakukan fade-out dari sisa buffer, lalu membuangnya.
     g_shared.streamActive.store(false);
-    g_audioRing.clear();
   }
   return true;
 }

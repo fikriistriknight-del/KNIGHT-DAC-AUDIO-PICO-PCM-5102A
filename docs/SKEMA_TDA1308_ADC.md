@@ -24,3 +24,11 @@
 3. Nyalakan, ukur titik sambungan (yang akan masuk GP26/GP27) ke GND: harus sekitar **1,6-1,7 V**.
 4. Putar musik keras: tegangan DC tetap di sekitar itu, dan tidak pernah di atas 3,3 V.
 
+
+## Titik sadap (penting untuk rangkaian dengan resistor seri 330 ohm)
+Sambungkan kapasitor 1 uF ke output TDA1308 **sebelum** resistor 330 ohm. Kalau disadap sesudahnya (di jack),
+sinyal jadi sangat kecil karena terbagi oleh IEM. Rakit dengan semua daya mati.
+
+## Osiloskop
+`KAD ON` lalu `SCOPE ON` (atau tombol di web). Bawaan OFF. Hanya untuk melihat bentuk gelombang: 10,7 ms,
+di atas kira-kira 3 kHz gambarnya tidak akurat.

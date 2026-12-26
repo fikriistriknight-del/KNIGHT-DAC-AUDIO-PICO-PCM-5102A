@@ -11,8 +11,11 @@
 #include "perf_protect.h"
 #include "clock_ctl.h"
 #include "wdt_diag.h"
+#include "hang_diag.h"
 #include "drift_ctl.h"
 #include "edge_diag.h"
+#include "anti_click.h"
+#include "rate_gate.h"
 #include "serial_ctrl.h"
 
 #ifndef PIN_PWM_AUDIO
@@ -104,6 +107,7 @@ static void applyBootOverclock() {
 
 void setup() {
   dbgBootCapture();
+  hangBootCapture();
 #if KNIGHT_WATCHDOG_MS > 0
   watchdog_enable(KNIGHT_WATCHDOG_MS, true);   // v0.5.7: aktif SEBELUM overclock; hang saat boot -> reset -> fallback
 #endif
@@ -132,6 +136,7 @@ void setup() {
   watchdog_update();
   g_serialCtrl.begin();
   g_ui.begin();                                // watchdog sudah aktif: boot & init OLED ikut dijaga
+  hangArm();
 }
 
 // Beban Core 0 (perkiraan): iterasi tercepat dianggap iterasi kosong
@@ -178,6 +183,7 @@ void loop() {
   static uint32_t lastUiRefreshMs = 0;
 
   dbgWatchdogTick(millis());
+  hangBeat(millis());
   clkCore0Publish(millis());   // v0.5.8: konfigurasi Auto Clock & gerbang stabilitas -> Core 1 (atomik, tanpa mutex)
   measureCore0();
   dbgCrumb(7);
@@ -236,10 +242,12 @@ void setup1() {
 static AnaState g_ana1;                 // milik Core 1
 static bool     g_anaWasOn = false;
 
-// Anti-pop: output tidak pernah melompat langsung ke nol atau dari nol
-static int32_t  s_outL = 0, s_outR = 0;
-static uint16_t s_ramp = 0;
-static uint16_t s_gap  = 0;   // jumlah frame hening berturut-turut
+// Anti-klik (anti_click.h): fade, nada tes, dan dither anti auto-mute PCM5102A
+static int32_t  s_outL = 0, s_outR = 0;   // sampel terakhir SEBELUM dither
+static Playout  s_play;
+static Dither   s_dither;
+static RateGate s_rateGate;
+static Fx5State s_gen;          // keadaan generator nada uji (GEN), terpisah dari DSP
 
 static void __not_in_flash_func(emitFrame)(uint8_t mode, int32_t l, int32_t r) {
   s_outL = l;
@@ -247,6 +255,7 @@ static void __not_in_flash_func(emitFrame)(uint8_t mode, int32_t l, int32_t r) {
   static uint32_t waitUs = 0, winUs = 0, winCyc1 = 0;
   const uint32_t w0 = PERF_NOW_US();
   if (mode == DAC_OUT_PCM_I2S) {
+    s_dither.apply(l, r);        // juga di Bit-Perfect; hanya mengubah sampel yang hening
     g_i2s.write(l);
     g_i2s.write(r);
   } else {
@@ -264,13 +273,6 @@ static void __not_in_flash_func(emitFrame)(uint8_t mode, int32_t l, int32_t r) {
     winCyc1 = cy ? cy : 1U;
     winUs = w1; waitUs = 0;
   }
-}
-
-static void __not_in_flash_func(idleFrame)(uint8_t mode) {
-  // Jeda data sangat singkat tidak perlu fade ulang
-  if (s_gap < 32U) s_gap++;
-  else s_ramp = 0;
-  emitFrame(mode, s_outL - s_outL / 256, s_outR - s_outR / 256);
 }
 
 // v0.7.1-dev: DIAGNOSTIK tepi stream. Hanya MENYALIN penghitung ke g_edge; tidak memengaruhi sampel/DSP/ring.
@@ -301,28 +303,27 @@ void __not_in_flash_func(loop1)() {
 
   static uint8_t  activeMode     = 255;
   static uint32_t activeSr       = 48000;
-  static uint8_t  toneIdx        = 0;
+  static uint32_t faderSr        = 0;
   static uint16_t toneVuCnt      = 0;
-  static bool     primedStream   = false;
-  static uint32_t lastSampleMs   = 0;
-  static uint16_t driftGuardTick = 0;
-  static int8_t   driftMode      = 0;       // 0 diam, +1 gabung (ring penuh), -1 sisip (ring kosong)
-  static bool     hadData        = false;   // untuk menghitung episode underrun (bukan tiap frame)
   static uint16_t probeTick      = 0;
   static uint16_t ringTick       = 0;
   static uint32_t ringMax        = 0;
   static bool     protBypassPub  = false;
 
-  bool     testToneOn  = g_shared.pcmTestTone.load();
-  uint8_t  desiredMode = g_shared.dacOutputMode.load();
-  uint32_t desiredSr   = testToneOn ? 48000U : g_shared.sampleRateHz.load();
+  const bool     testReq = g_shared.pcmTestTone.load();
+  const uint32_t genReq  = g_fx5Gen;
+  const uint32_t toneReq = testReq ? 1U : (genReq != GEN_OFF ? 1U + genReq : 0U);   // TEST diutamakan
+  const bool toneMode    = s_play.updateTone(toneReq);
+  uint8_t    desiredMode = g_shared.dacOutputMode.load();
+  const uint32_t hostSr  = s_rateGate.update(g_shared.sampleRateHz.load(), millis());   // stabil 200 ms
+  uint32_t   desiredSr   = toneMode ? 48000U : hostSr;
 
   // Auto Clock (v0.4.5): dicek saat rate berganti dan tiap 256 frame; clock hanya diganti pada saat aman
   static uint8_t clkTick = 0;
   const bool rateChanging = (activeMode != 255 && desiredMode == activeMode && desiredSr != activeSr);
   bool clkChanged = false;
   if (rateChanging || (++clkTick == 0)) {
-    clkChanged = clkCore1Sync(desiredSr, rateChanging || !g_shared.streamActive.load() || !primedStream, millis());
+    clkChanged = clkCore1Sync(desiredSr, rateChanging || (s_play.music.silent() && (!g_shared.streamActive.load() || !s_play.primed)), millis());
   }
 
   if (desiredMode == activeMode && desiredSr != activeSr) {
@@ -331,13 +332,13 @@ void __not_in_flash_func(loop1)() {
     else g_pwm.setFrequency(desiredSr);
     s_rateChg++;
     activeSr     = desiredSr;
-    primedStream = false;
+    s_play.primed = false;
   } else if (clkChanged && desiredMode == activeMode && activeMode != 255) {
     // Clock berubah: hitung ulang pembagi clock output untuk sample rate yang sama
     if (activeMode == DAC_OUT_PCM_I2S) g_i2s.setFrequency(activeSr);
     else g_pwm.setFrequency(activeSr);
     s_rateChg++;
-    primedStream = false;
+    s_play.primed = false;
   }
 
   if (desiredMode != activeMode) {
@@ -351,7 +352,7 @@ void __not_in_flash_func(loop1)() {
       g_i2s.setDATA(PIN_I2S_DIN);
       g_i2s.setBCLK(PIN_I2S_BCK);
       g_i2s.setBitsPerSample(32);
-      g_i2s.setBuffers(8, 256);
+      g_i2s.setBuffers(8, 256, AC_LSB24);   // underflow DMA pun tidak mengirim nol digital
       g_i2s.begin(desiredSr);
     } else {
       g_pwm.setBuffers(8, 256);
@@ -360,21 +361,42 @@ void __not_in_flash_func(loop1)() {
 
     activeMode     = desiredMode;
     activeSr       = desiredSr;
-    primedStream   = false;
-    driftGuardTick = 0;
+    s_play.primed  = false;
+    s_play.driftGuard = 0;
     s_rateChg++;
   }
 
-  // Mode Tes Mandiri 1 kHz (berjalan di PCM I2S maupun PICO PWM)
-  if (testToneOn) {
-    int32_t s = kSine1kTable[toneIdx];
-    toneIdx = (uint8_t)((toneIdx + 1U) % 48U);
+  if (faderSr != activeSr) { faderSr = activeSr; s_play.setRate(activeSr); }
 
-    emitFrame(activeMode, s, s);
+  const uint8_t mode = activeMode;
+  auto emit = [mode](int32_t l, int32_t r) __attribute__((always_inline)) { emitFrame(mode, l, r); };
+
+  // Nada uji (TEST 1 kHz atau GEN): jalan tanpa musik, tidak lewat DSP, selalu 48 kHz, dengan fade-in/out
+  if (toneMode) {
+    static uint32_t lastSrc = 0;
+    static int32_t  genPkL = 0, genPkR = 0;
+    const uint32_t src = s_play.toneSrc;
+    if (src != lastSrc) { lastSrc = src; s_gen.genLast = GEN_OFF; }   // GEN mulai dari awal (60 detik)
+    s_play.drain(g_audioRing);                                        // audio HP dibuang selama nada
+
+    const bool flash = g_shared.flashSyncMute.load();                 // Flash akan ditulis: senyapkan dulu
+    const bool up    = (toneReq == src) && !flash;
+    if (src == 1U) {
+      s_play.toneFrame(up, kSine1kTable, 48U, emit);
+    } else {
+      int32_t l = 0, r = 0;
+      s_gen.generate(src - 1U, l, r);
+      l = fx5Clamp(l); r = fx5Clamp(r);
+      if (l > genPkL) genPkL = l;
+      if (r > genPkR) genPkR = r;
+      s_play.toneSample(up, (int32_t)((uint32_t)l << 4), (int32_t)((uint32_t)r << 4), emit);
+    }
+    if (flash && s_play.tone.silent()) g_shared.flashMuteAck.store(true);
 
     if ((++toneVuCnt & 0x1FFU) == 0) {
-      g_shared.vuLeftMilli.store(250);
-      g_shared.vuRightMilli.store(250);
+      g_shared.vuLeftMilli.store(src == 1U ? 250U : (uint32_t)(((uint64_t)genPkL * 1000U) >> 27));
+      g_shared.vuRightMilli.store(src == 1U ? 250U : (uint32_t)(((uint64_t)genPkR * 1000U) >> 27));
+      genPkL = genPkR = 0;
     }
     return;
   }
@@ -386,7 +408,8 @@ void __not_in_flash_func(loop1)() {
 
   const bool streamNow = g_shared.streamActive.load();
   bool targetPlay = streamNow && !g_shared.hostMuted.load() &&
-                    !g_shared.flashSyncMute.load();
+                    !g_shared.flashSyncMute.load() && !toneReq &&
+                    !s_rateGate.pending();
 
   // v0.7.1-dev: diagnostik tepi stream (hanya baca/salin). Jendela pasca-edge dicicil tiap 16 pemanggilan.
   {
@@ -400,39 +423,10 @@ void __not_in_flash_func(loop1)() {
     }
   }
 
-  if (!targetPlay) {
-    primedStream = false;
-    hadData      = false;
-    if (g_ana1.acc.frames) anaReset(g_ana1);   // jendela analyzer tidak melintasi jeda/hening
-    StereoSample24 dump;
-    while (g_audioRing.pop(dump)) {}
-    g_dsp.goIdle();
-    idleFrame(activeMode);
-    // Handshake Flash: konfirmasi ke Core 0 hanya setelah output meluruh mendekati nol
-    if (g_shared.flashSyncMute.load() &&
-        s_outL > -8192 && s_outL < 8192 && s_outR > -8192 && s_outR < 8192) {
-      g_shared.flashMuteAck.store(true);
-    }
-    return;
-  }
-
-  uint32_t nowMs = millis();
-  if (!primedStream) {
-    // v0.5.7: proses flush juga di sini (sebelumnya hanya di pop()) agar clear() pada ring hampir penuh
-    // tidak mengunci produsen saat Core 1 belum primed.
-    g_audioRing.applyFlush();
-    // Prime ke ~50 % ring (bukan 192 frame/4 ms): ada ruang untuk drift ke dua arah.
-    if (g_audioRing.available() < DRIFT_TARGET_FRAMES) {
-      idleFrame(activeMode);
-      return;
-    }
-    primedStream = true;
-    driftMode    = 0;
-    lastSampleMs = nowMs;
-  }
+  if (!targetPlay && g_ana1.acc.frames) anaReset(g_ana1);   // jendela analyzer tidak melintasi jeda/hening
 
   // Pantau okupansi ring (sampel tiap 16 frame, terbit tiap 1024 frame) -> indikator konsumen terlalu lambat
-  if ((++ringTick & 15U) == 0) {
+  if (s_play.primed && (++ringTick & 15U) == 0) {
     uint32_t a = g_audioRing.available();
     if (a > ringMax) ringMax = a;
     if ((ringTick & 1023U) == 0) {
@@ -441,70 +435,44 @@ void __not_in_flash_func(loop1)() {
     }
   }
 
-  const uint32_t avail = g_audioRing.available();
-  // Kompensasi clock drift DUA ARAH (v0.5.7), histeresis di drift_ctl.h, paling sering 1 koreksi per 256 frame:
-  //  - ring terlalu penuh  -> dua frame DIGABUNG (dirata-rata) menjadi satu
-  //  - ring terlalu kosong -> satu frame hasil interpolasi linear DISISIPKAN
-  // Bukan membuang/mengulang mentah-mentah, sehingga diskontinuitas kecil. Laju koreksi maks ~0,4 %.
-  const int8_t prevDriftMode = driftMode;
-  driftMode = driftNextMode(driftMode, avail);
-  if (driftMode != prevDriftMode) g_shared.driftState.store(driftMode > 0 ? 1 : (driftMode < 0 ? 2 : 0), std::memory_order_relaxed);   // v0.7.0: hanya saat berubah
-  const bool driftTick   = (driftMode != 0) && ((++driftGuardTick & 0xFFU) == 0);
-  const bool driftMerge  = driftTick && (driftMode > 0);
-  const bool driftInsert = driftTick && (driftMode < 0);
-
-  StereoSample24 sample;
-  if (!g_audioRing.pop(sample)) {
-    if (hadData) {                                   // satu episode underrun (data -> kosong)
-      hadData = false;
-      g_shared.perfUnderruns.store(g_shared.perfUnderruns.load(std::memory_order_relaxed) + 1U,
-                                   std::memory_order_relaxed);
+  auto dsp = [&](const StereoSample24& sample, int32_t& outL, int32_t& outR) __attribute__((always_inline)) {
+    // ---- Analyzer (Fase 4): hanya MEMBACA sampel yang sudah di-pop; statistik integer; tanpa alokasi/blocking ----
+    if (g_shared.anaEnabled.load(std::memory_order_relaxed)) {
+      anaFrame(g_ana1, sample.l, sample.r, activeSr, g_shared.anaLevel.load(std::memory_order_relaxed),
+               g_shared.anaUnits.load(std::memory_order_relaxed), g_anaShared);
+      g_anaWasOn = true;
+    } else if (g_anaWasOn) {
+      anaReset(g_ana1);
+      g_anaWasOn = false;
     }
-    if ((nowMs - lastSampleMs) >= 45U) {
-      primedStream = false;
-      g_dsp.goIdle();
+
+    // ---- Jalur DSP (diukur): waktu proses processFrame() vs durasi satu frame audio ----
+    const uint32_t t0 = PERF_NOW_US();
+    g_dsp.processFrame(sample.l, sample.r, true, outL, outR);
+    const uint32_t dt = PERF_NOW_US() - t0;
+
+    if (g_dsp.isDspRunning()) {
+      g_meter.add(dt, activeSr, false);
+    } else if (probeWanted && !g_dsp.p.cfg.bitPerfectBypass && ((++probeTick) & (PERF_PROBE_DIVIDER - 1U)) == 0) {
+      // DSP sedang di-bypass oleh proteksi: ukur biaya DSP pada 1 dari 16 frame (output dibuang)
+      int32_t pl, pr;
+      const uint32_t p0 = PERF_NOW_US();
+      g_dspProbe.processFrame(sample.l, sample.r, true, pl, pr);
+      g_meter.add(PERF_NOW_US() - p0, activeSr, true);
     }
-    idleFrame(activeMode);
-    return;
-  }
-  hadData = true;
-  lastSampleMs = nowMs;
-  s_gap = 0;
+  };
 
-  if (driftMerge) {
-    g_shared.driftMerges.store(g_shared.driftMerges.load(std::memory_order_relaxed) + 1U, std::memory_order_relaxed);   // v0.7.0: penghitung (satu penulis)
-    StereoSample24 nxt;
-    if (g_audioRing.pop(nxt)) {
-      sample.l = (int32_t)(((int64_t)sample.l + nxt.l) >> 1);
-      sample.r = (int32_t)(((int64_t)sample.r + nxt.r) >> 1);
-    }
-  }
+  const int8_t   prevDrift   = s_play.driftMode;
+  const uint32_t prevUnder   = s_play.underruns;
+  const uint32_t prevMerges  = s_play.merges;
+  const uint32_t prevInserts = s_play.inserts;
 
-  // ---- Analyzer (Fase 4): hanya MEMBACA sampel yang sudah di-pop; statistik integer; tanpa alokasi/blocking ----
-  if (g_shared.anaEnabled.load(std::memory_order_relaxed)) {
-    anaFrame(g_ana1, sample.l, sample.r, activeSr, g_shared.anaLevel.load(std::memory_order_relaxed),
-             g_shared.anaUnits.load(std::memory_order_relaxed), g_anaShared);
-    g_anaWasOn = true;
-  } else if (g_anaWasOn) {
-    anaReset(g_ana1);
-    g_anaWasOn = false;
-  }
+  s_play.musicFrame(g_audioRing, targetPlay, dsp, emit);
 
-  // ---- Jalur DSP (diukur): waktu proses processFrame() vs durasi satu frame audio ----
-  int32_t outL = 0, outR = 0;
-  const uint32_t t0 = PERF_NOW_US();
-  g_dsp.processFrame(sample.l, sample.r, true, outL, outR);
-  const uint32_t dt = PERF_NOW_US() - t0;
-
-  if (g_dsp.isDspRunning()) {
-    g_meter.add(dt, activeSr, false);
-  } else if (probeWanted && !g_dsp.p.cfg.bitPerfectBypass && ((++probeTick) & (PERF_PROBE_DIVIDER - 1U)) == 0) {
-    // DSP sedang di-bypass oleh proteksi: ukur biaya DSP pada 1 dari 16 frame (output dibuang)
-    int32_t pl, pr;
-    const uint32_t p0 = PERF_NOW_US();
-    g_dspProbe.processFrame(sample.l, sample.r, true, pl, pr);
-    g_meter.add(PERF_NOW_US() - p0, activeSr, true);
-  }
+  if (s_play.driftMode != prevDrift) g_shared.driftState.store(s_play.driftMode > 0 ? 1 : (s_play.driftMode < 0 ? 2 : 0), std::memory_order_relaxed);
+  if (s_play.underruns != prevUnder) g_shared.perfUnderruns.store(g_shared.perfUnderruns.load(std::memory_order_relaxed) + 1U, std::memory_order_relaxed);
+  if (s_play.merges != prevMerges) g_shared.driftMerges.store(g_shared.driftMerges.load(std::memory_order_relaxed) + 1U, std::memory_order_relaxed);
+  if (s_play.inserts != prevInserts) g_shared.driftInserts.store(g_shared.driftInserts.load(std::memory_order_relaxed) + 1U, std::memory_order_relaxed);
 
   const bool bypPub = (g_dsp.protW >= 65536);
   if (bypPub != protBypassPub) {
@@ -512,18 +480,9 @@ void __not_in_flash_func(loop1)() {
     g_shared.dspBypassActive.store(bypPub);
   }
 
-  // Ramp anti-pop dilewati pada Bit-Perfect: keluaran harus identik dengan masukan (setelah gain host).
-  if (g_dsp.p.cfg.bitPerfectBypass) {
-    s_ramp = 256U;
-  } else if (s_ramp < 256U) {
-    outL = s_outL + (int32_t)((((int64_t)outL - s_outL) * s_ramp) >> 8);
-    outR = s_outR + (int32_t)((((int64_t)outR - s_outR) * s_ramp) >> 8);
-    s_ramp++;
+  if (!s_play.primed && s_play.music.silent()) {
+    g_dsp.goIdle();
+    // Handshake Flash: konfirmasi ke Core 0 hanya setelah fade-out selesai
+    if (g_shared.flashSyncMute.load()) g_shared.flashMuteAck.store(true);
   }
-  if (driftInsert) {
-    g_shared.driftInserts.store(g_shared.driftInserts.load(std::memory_order_relaxed) + 1U, std::memory_order_relaxed);
-    // Sisip satu frame di tengah antara keluaran sebelumnya (s_outL/R) dan yang sekarang
-    emitFrame(activeMode, (int32_t)(((int64_t)s_outL + outL) >> 1), (int32_t)(((int64_t)s_outR + outR) >> 1));
-  }
-  emitFrame(activeMode, outL, outR);
 }

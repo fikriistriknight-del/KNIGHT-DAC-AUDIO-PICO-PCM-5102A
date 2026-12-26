@@ -42,6 +42,14 @@ static void dumpPbm(Adafruit_SSD1306& d, const char* name) {
 }
 
 int main() {
+  { // osiloskop
+    resetWorld(); DisplayUi u; g_kad.hw = true;
+    for (int k = 0; k < KAD_SCOPE_N; k++) { g_scopeL[k] = (int16_t)(400 * sin(k * 0.3)); g_scopeR[k] = 0; }
+    u.oled.clearDisplay(); u.oled.setTextColor(SSD1306_WHITE); u.drawScope();
+    CHECK(ink(frame(u.oled)) > 150, "osiloskop tergambar");
+    CHECK(inkRect(u.oled, 8, 12, 127, 34) > 100, "gelombang kiri di bagian atas");
+    g_kad.hw = false;
+  }
   // ===== 1. CLASSIC default identik dengan v0.6.0 =====
   struct Sc { const char* name; bool act, mute, test, pwm, bp, vuOn; uint32_t sr, bits, usb, vl, vr; int perf; };
   const Sc sc[] = {

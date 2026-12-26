@@ -31,5 +31,13 @@ int main() {
   loop(0, 0, 10000); CHECK(l.trim == held, "hening: ditahan");
   loop(200, 0.1f, 40000); CHECK(!l.trim && l.gainQ16() == 65536, "pulih");
   l.limitMv = 0; loop(900, 0.1f, 3000); CHECK(!l.trim, "mati");
+  // osiloskop: sinus 375 Hz kiri (periode 64 sampel), kanan diam
+  uint16_t buf[1024]; int16_t sl[KAD_SCOPE_N], sr[KAD_SCOPE_N];
+  for (int i = 0; i < 512; i++) { buf[i * 2] = (uint16_t)(2048 + 500 * sin(6.283185307 * (i + 20) / 64.0)); buf[i * 2 + 1] = 2048; }
+  kadScopeExtract(buf, 512, sl, sr);
+  int hi = 0, flat = 1;
+  for (int k = 0; k < KAD_SCOPE_N; k++) { if (sl[k] > hi) hi = sl[k]; if (sr[k]) flat = 0; }
+  CHECK(sl[0] >= 0 && sl[0] < 50 && sl[1] > sl[0], "pemicu di titik naik");
+  CHECK(hi > 390 && hi < 410, "amplitudo mV"); CHECK(flat, "kanan datar");
   REPORT("test_kad");
 }

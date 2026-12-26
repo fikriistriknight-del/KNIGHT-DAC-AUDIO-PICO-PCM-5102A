@@ -23,6 +23,32 @@
   kbtn.onclick = () => send('KAD ' + (kadOn ? 'OFF' : 'ON'));
   const kinfo = el('div', 'Aktifkan hanya bila rangkaian TDA1308 ke GP26/GP27 sudah terpasang.');
 
+  let scOn = false;
+  const sbtn = el('button', 'Osiloskop: OFF'); sbtn.type = 'button'; sbtn.className = 'btn btn-sm';
+  sbtn.onclick = () => {
+    if (!scOn && !kadOn) { kd.showToast('Nyalakan Audio Detection dulu'); return; }
+    send('SCOPE ' + (scOn ? 'OFF' : 'ON'));
+  };
+  const cv = el('canvas'); cv.width = 320; cv.height = 160; cv.style.width = '100%'; cv.style.display = 'none'; cv.style.background = '#000';
+  const sinfo = el('div');
+  const drawScope = (m) => {
+    const g = cv.getContext && cv.getContext('2d'); if (!g || !m.l || !m.r) return;
+    const top = Math.max(50, ...m.l.map(Math.abs), ...m.r.map(Math.abs));
+    g.clearRect(0, 0, 320, 160);
+    [[m.l, 40, '#fff'], [m.r, 120, '#6cf']].forEach(([v, mid, color]) => {
+      g.strokeStyle = color; g.beginPath();
+      v.forEach((y, i) => g[i ? 'lineTo' : 'moveTo'](i * 320 / (v.length - 1), mid - y * 36 / top));
+      g.stroke();
+    });
+    sinfo.textContent = 'Atas kiri, bawah kanan. ' + (m.us / 1000).toFixed(1) + ' ms, skala ±' + top + ' mV di pin ADC.';
+  };
+  kd.on('scope', (m) => {
+    scOn = !!m.on; sbtn.textContent = 'Osiloskop: ' + (scOn ? 'ON' : 'OFF');
+    cv.style.display = scOn ? 'block' : 'none';
+    if (scOn) drawScope(m); else sinfo.textContent = '';
+  });
+  setInterval(() => { if (scOn && kd.isConnected() && !document.hidden && box.offsetParent) kd.sendCmd('SCOPE', true); }, 300);
+
   const sendBatt = () => { if (batt && kd.isConnected()) kd.sendCmd('BATT ' + Math.round(batt.level * 100), true); };
   if (navigator.getBattery) {
     navigator.getBattery().then((b) => {
@@ -41,6 +67,7 @@
   kd.on('kad', (m) => {
     kadOn = !!m.on;
     kbtn.textContent = 'Audio Detection: ' + (kadOn ? 'ON' : 'OFF');
+    if (!kadOn && scOn) kd.sendCmd('SCOPE', true);
     const f = [[1, 'tidak ada sinyal'], [2, 'clipping'], [4, 'noise saat senyap']].filter((x) => m.fault & x[0]).map((x) => x[1]);
     if (kadOn) kinfo.textContent = (!m.hw && !f.length) ? 'Rangkaian tidak terbaca (bias 1,65 V tidak ada).'
       : 'Kiri ' + m.l + ' mV, kanan ' + m.r + ' mV. ' + (f.length ? 'CEK: ' + f.join(', ') : 'Normal');
@@ -48,7 +75,7 @@
   let was = false;
   setInterval(() => {
     const on = kd.isConnected();
-    if (on && !was) { kd.sendCmd('GET_OLED', true); kd.sendCmd('KAD', true); sendBatt(); }
+    if (on && !was) { kd.sendCmd('GET_OLED', true); kd.sendCmd('KAD', true); kd.sendCmd('SCOPE', true); sendBatt(); }
     was = on;
     if (on && kadOn && !document.hidden && box.offsetParent) kd.sendCmd('KAD', true);
   }, 2000);

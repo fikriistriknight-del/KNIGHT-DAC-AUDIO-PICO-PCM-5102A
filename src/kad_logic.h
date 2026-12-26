@@ -104,6 +104,29 @@ struct KadState {
   }
 };
 
+// Osiloskop: ambil N titik per kanal dari buffer selang-seling L,R (count ADC), DC dibuang, hasil mV di pin ADC.
+// Pemicu: kiri naik melewati nol (dengan histeresis); kalau tidak ketemu, mulai dari awal buffer.
+#define KAD_SCOPE_N      64
+#define KAD_SCOPE_STRIDE 4                  // 6 kHz per titik -> 64 titik = 10,7 ms
+static inline void kadScopeExtract(const uint16_t* buf, uint32_t pairs, int16_t* l, int16_t* r) {
+  const uint32_t span = (uint32_t)KAD_SCOPE_N * KAD_SCOPE_STRIDE;
+  if (pairs < span) return;
+  uint32_t sumL = 0, sumR = 0;
+  for (uint32_t i = 0; i < pairs; i++) { sumL += buf[i * 2]; sumR += buf[i * 2 + 1]; }
+  const int32_t mL = (int32_t)(sumL / pairs), mR = (int32_t)(sumR / pairs);
+  uint32_t start = 0; bool armed = false;
+  for (uint32_t i = 0; i + span <= pairs; i++) {
+    const int32_t d = (int32_t)buf[i * 2] - mL;
+    if (d < -4) armed = true;
+    else if (armed && d >= 0) { start = i; break; }
+  }
+  for (uint32_t k = 0; k < KAD_SCOPE_N; k++) {
+    const uint32_t i = start + k * KAD_SCOPE_STRIDE;
+    l[k] = (int16_t)(((int32_t)buf[i * 2] - mL) * 3300 / 4095);
+    r[k] = (int16_t)(((int32_t)buf[i * 2 + 1] - mR) * 3300 / 4095);
+  }
+}
+
 // Jembatan antar-core dan ke layar
 static std::atomic<uint32_t> g_kadTxL{0}, g_kadTxR{0};   // rata-rata kuadrat sampel 16-bit (Core 1 -> Core 0)
 static std::atomic<int32_t>  g_kadGain{65536};           // target gain Q16 (Core 0 -> Core 1)

@@ -1,5 +1,6 @@
 // src/config.h
 #pragma once
+#include "vu_comp.h"
 #include <Arduino.h>
 
 // Bersihkan makro C11 <stdatomic.h> dari Pico SDK agar tidak membajak std::memory_order_* di C++
@@ -42,7 +43,7 @@
 #endif
 #define USB_PRODUCT_NAME   "KNIGHT-PCM 5102A AUDIO PICO"
 #define USB_MANUFACTURER   "KNIGHT AUDIO LAB"
-#define FW_VERSION         "0.8.1"
+#define FW_VERSION         "0.8.2"
 
 // Clock (v0.5.7). Rentang 100..312 MHz (flash QSPI berjalan di clock/4 lewat boot2, jadi aman sampai 312).
 // Internal selalu kHz: clock boot 307,2 MHz TIDAK bisa dinyatakan sebagai MHz bulat. Konfigurasi menyimpan
@@ -410,6 +411,8 @@ struct SharedAudioState {
 
   std::atomic<uint32_t> vuLeftMilli{0};
   std::atomic<uint32_t> vuRightMilli{0};
+  std::atomic<int32_t>  vuLeftPeakQ27{0};      // puncak resolusi penuh, untuk kompensasi volume di tampilan
+  std::atomic<int32_t>  vuRightPeakQ27{0};
   std::atomic<uint32_t> limiterGr01dB{0};
 
   std::atomic<bool>     flashSyncMute{false};   // Core 0 -> Core 1: minta hening sebelum tulis Flash
@@ -455,6 +458,16 @@ struct SharedAudioState {
 };
 
 extern SharedAudioState  g_shared;
+
+// VU untuk TAMPILAN (OLED & web). Nada tes / generator tidak lewat volume HP, jadi tidak dikompensasi.
+static inline void vuForDisplay(uint32_t& l, uint32_t& r, bool skipComp) {
+  l = g_shared.vuLeftMilli.load();
+  r = g_shared.vuRightMilli.load();
+  if (skipComp) return;
+  const int32_t vol = g_shared.hostVol01dB.load();
+  l = vuCompensate(l, g_shared.vuLeftPeakQ27.load(), vol);
+  r = vuCompensate(r, g_shared.vuRightPeakQ27.load(), vol);
+}
 extern SystemConfig      g_sysCfg;
 
 // MHz dibulatkan HANYA untuk tampilan, diturunkan dari satu sumber (kHz) agar tidak pernah tidak konsisten.

@@ -8,7 +8,7 @@ mkdir -p .build-tests
 # Fase 9: salinan flash_storage.h tanpa include TinyUSB agar bisa dites di host (isi lain identik)
 sed '/#include "usb_audio_hid.h"/d' src/flash_storage.h > .build-tests/flash_storage_host.h
 rc=0
-for t in test_clock test_clocksync test_ai test_analyzer test_ring test_dsp test_flash_migrate test_oled_cfg test_cmd_parse test_perf_protect test_edge_diag test_edge_legacy_model test_kad; do
+for t in test_clock test_clocksync test_ai test_analyzer test_ring test_dsp test_flash_migrate test_oled_cfg test_cmd_parse test_perf_protect test_edge_diag test_edge_legacy_model test_kad test_anti_click test_rate_vu test_hang; do
   echo "== $t =="
   $CXX $FLAGS -o .build-tests/$t tests/$t.cpp
   ./.build-tests/$t || rc=1
@@ -69,6 +69,7 @@ echo "== test_root_class (Fase 8, statis: class <html>/<body> tidak menyembunyik
 node tests/test_root_class.js || rc=1
 echo "== test_render (Fase 8: render asli Chromium headless; butuh playwright, jika tidak: DILEWATI) =="
 rrc=0; node tests/test_render.js || rrc=$?; if [ $rrc -eq 2 ]; then echo "  (DILEWATI - tidak dihitung sebagai lolos)"; elif [ $rrc -ne 0 ]; then rc=1; fi
+echo "== test_squig (server palsu) =="; node tests/test_squig.js || rc=1
 echo "== test_fx5 =="; $CXX $FLAGS -Isrc -o .build-tests/fx5 tests/test_fx5.cpp && ./.build-tests/fx5 || rc=1
 [ $rc -eq 0 ] && echo "SEMUA TES HOST LOLOS" || echo "ADA TES GAGAL"
 exit $rc

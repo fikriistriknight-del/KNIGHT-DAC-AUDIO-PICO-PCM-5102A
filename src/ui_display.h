@@ -10,6 +10,7 @@
 #define I2C_OLED_HZ 400000UL
 #include "wdt_diag.h"
 #include "config.h"
+#include "fx5.h"
 #include "perf_protect.h"
 #include "maskot_knight.h"
 #include "maskot_logic.h"
@@ -323,6 +324,7 @@ public:
     oled.setTextSize(1);
     oled.setTextColor(SSD1306_WHITE);
     if (crashScreenDue(millis())) drawCrash();
+    else if (g_scopeOn && !maskotPanik()) drawScope();      // panik tetap diutamakan
     else if (mkMode(g_sysCfg.oled) != MKM_OFF && (maskotPanik() || curPage == OLED_L_CLASSIC)) drawMaskot();
     else drawMainScreen();
 
@@ -499,8 +501,9 @@ private:
 
   void vuLevels(uint32_t& l, uint32_t& r) {
     const uint32_t sens = g_sysCfg.vuSensitivityPct;
-    l = (g_shared.vuLeftMilli.load() * sens) / 100U;
-    r = (g_shared.vuRightMilli.load() * sens) / 100U;
+    vuForDisplay(l, r, g_shared.pcmTestTone.load() || g_fx5Gen != GEN_OFF);
+    l = (l * sens) / 100U;
+    r = (r * sens) / 100U;
     if (l > 1000U) l = 1000U;
     if (r > 1000U) r = 1000U;
     stepPeak(l, peakHoldL, peakTimerL);
@@ -544,7 +547,12 @@ private:
       else if (g_perf.reason == PERF_REASON_DSP_LOAD) panicWhy = "DSP BERAT";
       else                                            panicWhy = "PROTEKSI";
     }
-    mood = mk.step(millis(), playing, vl > vr ? vl : vr, warn);
+    // Musik 96 kHz: semangat di volume berapa pun. Volume <= -60 dB di luar jangkauan kompensasi -> anggap bersuara.
+    const bool hiRes = playing && !g_shared.pcmTestTone.load() && g_fx5Gen == GEN_OFF && g_shared.sampleRateHz.load() >= 96000U;
+    uint32_t cl, cr;
+    vuForDisplay(cl, cr, false);
+    const bool hiSound = cl >= 5U || cr >= 5U || g_shared.hostVol01dB.load() <= -VU_COMP_MAX_01DB;
+    mood = mk.step(millis(), playing, vl > vr ? vl : vr, warn, hiRes, hiSound);
   }
 
   // 0.8.1: isi satu baris maskot (maks 10 huruf agar muat di kolom 64 px)
@@ -617,12 +625,36 @@ private:
     snprintf(b, sizeof b, "Tahap: %lu", (unsigned long)g_crash.stage);
     oled.setCursor(0, 21); oled.print(b);
     oled.setCursor(0, 30); oled.print(crashStageName(g_crash.stage));
-    if (g_crash.fault) snprintf(b, sizeof b, "PC: 0x%08lX", (unsigned long)g_crash.pc);
+    if (g_crash.fault || g_crash.pc) snprintf(b, sizeof b, "PC: 0x%08lX", (unsigned long)g_crash.pc);
     else               snprintf(b, sizeof b, "PC: tidak tercatat");
     oled.setCursor(0, 40); oled.print(b);
     if (g_crash.core >= 0) { snprintf(b, sizeof b, "Core: %d", g_crash.core); oled.setCursor(0, 49); oled.print(b); }
     snprintf(b, sizeof b, "Reset beruntun: %lu", (unsigned long)g_crash.count);
     oled.setCursor(0, 57); oled.print(b);
+  }
+
+  // Osiloskop: kiri di atas, kanan di bawah, skala otomatis (minimal +-50 mV)
+  void drawScope() {
+    int top = 50;
+    for (int k = 0; k < KAD_SCOPE_N; k++) {
+      const int a = abs((int)g_scopeL[k]), b = abs((int)g_scopeR[k]);
+      if (a > top) top = a;
+      if (b > top) top = b;
+    }
+    char s[24];
+    snprintf(s, sizeof s, g_kad.hw ? "SCOPE 11ms +-%dmV" : "SCOPE: cek kabel", top);
+    oled.setCursor(0, 0); oled.print(s);
+    for (int c = 0; c < 2; c++) {
+      const int16_t* v = c ? g_scopeR : g_scopeL;
+      const int mid = c ? 51 : 23;
+      oled.setCursor(0, mid - 4); oled.print(c ? "R" : "L");
+      int px = 0, py = 0;
+      for (int k = 0; k < KAD_SCOPE_N; k++) {
+        const int x = 8 + k * 119 / (KAD_SCOPE_N - 1), y = mid - (int)v[k] * 12 / top;
+        if (k) oled.drawLine(px, py, x, y, SSD1306_WHITE);
+        px = x; py = y;
+      }
+    }
   }
 
   void drawMainScreen() {

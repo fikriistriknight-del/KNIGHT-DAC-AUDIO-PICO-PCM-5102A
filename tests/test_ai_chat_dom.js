@@ -305,7 +305,7 @@ async function load(o) {
     const mk = (u, m) => { let used = false; const ev = { request: { url: 'https://app.example' + u, method: m || 'GET', mode: 'cors' }, respondWith() { used = true; }, waitUntil() {} }; handlers.fetch(ev); return used; };
     CHECK(mk('/v1/models') === false && mk('/v1/chat') === false && mk('/v1/chat', 'POST') === false, 'SW tidak menangani /v1/chat dan /v1/models (tidak pernah di-cache)');
     CHECK(mk('/index.html') === true, 'SW tetap menangani aset aplikasi');
-    CHECK(/'\.\/ai_chat\.js'/.test(swSrc) && /v0\.8\.1'/.test(swSrc), 'ai_chat.js masuk precache dan versi cache dinaikkan');
+    CHECK(/'\.\/ai_chat\.js'/.test(swSrc) && /v0\.8\.2'/.test(swSrc), 'ai_chat.js masuk precache dan versi cache dinaikkan');
     const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8'); CHECK(html.indexOf('./ai_chat.js') > html.indexOf('./ai_ctrl.js') && html.indexOf('./ai_chat.js') < html.indexOf('./kd.js'), 'ai_chat.js dimuat setelah ai_ctrl.js dan sebelum kd.js');
   }
 
@@ -433,7 +433,7 @@ async function load(o) {
     t.$('aiChatDiag').click(); await until(() => !t.$('aiDiagPanel').hidden);
     CHECK(chats().length === 0 && /Laporan perangkat: disertakan/.test(t.$('aiDiagSum').textContent), 'F7 DOM: pratinjau tampil, BELUM dikirim');
     const shownJson = t.$('aiDiagJson').textContent;
-    CHECK(/"pwa": "v0\.8\.1"/.test(shownJson) && shownJson.indexOf(SECRET) < 0 && shownJson.indexOf('tok-1234567890') < 0, 'F7 DOM: versi PWA dari meta; tanpa kunci/token di pratinjau');
+    CHECK(/"pwa": "v0\.8\.2"/.test(shownJson) && shownJson.indexOf(SECRET) < 0 && shownJson.indexOf('tok-1234567890') < 0, 'F7 DOM: versi PWA dari meta; tanpa kunci/token di pratinjau');
     t.$('aiDiagCancel').click(); CHECK(t.$('aiDiagPanel').hidden && !t.$('aiDiagJson').textContent && chats().length === 0, 'F7 DOM: BATALKAN tidak mengirim apa pun');
     t.$('aiChatDiag').click(); await until(() => !t.$('aiDiagPanel').hidden);
     t.$('aiChatIn').value = 'cek dong, kunci ' + SECRET; t.$('aiDiagSend').click(); await t.idle(); await sleep(30);

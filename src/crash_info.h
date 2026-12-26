@@ -38,6 +38,8 @@ static inline const char* crashStageName(uint32_t s) {
     case 66: return "USB SETELAH LAYAR";
     case 99: return "CORE1 MACET";
     case 101: case 102: case 103: case 104: case 105: return "PERINTAH PANEL";
+    case 120: return "KIRIM I2C";
+    case 121: return "SELESAI I2C";
     case 110: case 111: return "PULIHKAN I2C";
     default: return "TIDAK DIKETAHUI";
   }

@@ -17,7 +17,8 @@ struct Fx5State {
   int32_t sn = 0, cs = 1 << 22, b0 = 0, b1 = 0, b2 = 0;
   uint32_t n = 0, k6 = 43920U << 6, rnd = 0x1234567U, genLast = GEN_OFF, genLeft = 0;
 
-  void generate(uint32_t mode, int32_t& l, int32_t& r) {
+  // Dipanggil langsung oleh Core 1 (48 kHz), di luar DSP. Menyatu ke loop1() yang berjalan di SRAM.
+  inline __attribute__((always_inline)) void generate(uint32_t mode, int32_t& l, int32_t& r) {
     if (mode != genLast) {                 // mulai nada baru
       genLast = mode; sn = 0; cs = 1 << 22; k6 = 43920U << 6; b0 = b1 = b2 = 0;
       genLeft = 48000U * 60U;              // mati sendiri setelah 60 detik
@@ -56,9 +57,6 @@ struct Fx5State {
   }
 
   void process(int32_t& l, int32_t& r, bool night, uint32_t volPct) {
-    const uint32_t gen = g_fx5Gen;
-    if (gen != GEN_OFF) { generate(gen, l, r); return; }
-    genLast = GEN_OFF;
     const uint32_t on = g_fx5Bits;
     if (on == 0) { if (avGain != 65536 || mdGain != 65536 || head != 65536) release(l, r); return; }
     const bool micro = night && (on & FX5_MICRO);
