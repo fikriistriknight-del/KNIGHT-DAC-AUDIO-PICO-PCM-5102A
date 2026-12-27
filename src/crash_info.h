@@ -18,7 +18,7 @@ struct CrashView {
 inline CrashView g_crash;
 
 static inline bool crashScreenDue(uint32_t now) {
-  if (!g_crash.valid) return false;
+  if (!g_crash.valid || now < 4000U) return false;   // 4 dtk pertama: Knight bingung
   return now < CRASH_SHOW_MS || (now % CRASH_REPEAT_MS) < CRASH_PEEK_MS;
 }
 

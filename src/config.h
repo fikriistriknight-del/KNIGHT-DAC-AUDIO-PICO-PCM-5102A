@@ -43,7 +43,7 @@
 #endif
 #define USB_PRODUCT_NAME   "KNIGHT-PCM 5102A AUDIO PICO"
 #define USB_MANUFACTURER   "KNIGHT AUDIO LAB"
-#define FW_VERSION         "0.8.2"
+#define FW_VERSION         "0.8.3"
 
 // Clock (v0.5.7). Rentang 100..312 MHz (flash QSPI berjalan di clock/4 lewat boot2, jadi aman sampai 312).
 // Internal selalu kHz: clock boot 307,2 MHz TIDAK bisa dinyatakan sebagai MHz bulat. Konfigurasi menyimpan
@@ -239,6 +239,12 @@ struct DspPreparedParams {
   uint32_t       nightRelQ16;
   int32_t        fadeStepQ16;
 };
+
+// Autoplay / pemulihan USB
+inline volatile uint32_t g_lastRxMs = 0;      // paket audio terakhir
+inline volatile uint32_t g_lastSoundMs = 0;   // suara (bukan nol) terakhir
+inline uint8_t  g_autoPlaySec = 0;            // 0 = OFF, 3..60
+inline uint32_t g_aksiUntil = 0;              // maskot "beraksi"
 
 struct SystemConfig {
   bool     vuMeterEnabled;

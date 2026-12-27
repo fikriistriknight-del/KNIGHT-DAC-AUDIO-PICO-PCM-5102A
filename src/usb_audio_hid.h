@@ -173,10 +173,12 @@ public:
 
 using Adafruit_USBD_UAC1 = Adafruit_USBD_UAC2;
 
+#include "autoplay.h"
+
 extern Adafruit_USBD_UAC1   g_usbAudio;
 extern Adafruit_USBD_WebUSB g_usbWeb;
 
-inline void initUsbComposite() {
+inline void initUsbComposite(uint32_t offMs = 300) {
   TinyUSBDevice.setManufacturerDescriptor(USB_MANUFACTURER);
   TinyUSBDevice.setProductDescriptor(USB_PRODUCT_NAME);
   TinyUSBDevice.setID(USB_VID_DEFAULT, USB_PID_DEFAULT);
@@ -185,12 +187,14 @@ inline void initUsbComposite() {
   g_usbWeb.setStringDescriptor("KNIGHT WEBUSB CTRL");
   g_usbWeb.begin();
 
+  autoPlayUsbBegin();
+
   if (!TinyUSBDevice.isInitialized()) {
     TinyUSBDevice.begin(0);
   }
 
   TinyUSBDevice.detach();
-  delay(300);
+  delay(offMs);
   TinyUSBDevice.attach();
 }
 
@@ -283,6 +287,8 @@ inline void uac2DrainRxTask() {
       if (!g_audioRing.push(l, r)) g_diag.ringOvf.fetch_add(1U);
     }
     g_diag.rxBytes.fetch_add(rd);
+    g_lastRxMs = millis();
+    if (lowOr || sigOr) g_lastSoundMs = millis() | 1U;
     if (lowOr) g_diag.lowOr.fetch_or(lowOr);
     if (sigOr) g_diag.sigOr.fetch_or(sigOr);
   }
@@ -304,6 +310,7 @@ bool tud_audio_set_itf_cb(uint8_t rhport, tusb_control_request_t const* p_reques
   uint8_t alt = tu_u16_low(tu_le16toh(p_request->wValue));
   if (alt != 0) {
     g_audioRing.clear();
+    g_lastRxMs = millis();
     g_shared.streamActive.store(true);
   } else {
     // Ring TIDAK di-clear di sini: Core 1 melakukan fade-out dari sisa buffer, lalu membuangnya.

@@ -13,6 +13,7 @@
 #include "fx5.h"
 #include "perf_protect.h"
 #include "maskot_knight.h"
+#include "maskot_knight_baru.h"
 #include "maskot_logic.h"
 #include "crash_info.h"
 #include "kad_view.h"
@@ -539,7 +540,8 @@ private:
   void updateMaskot() {
     const uint32_t vl = g_shared.vuLeftMilli.load(), vr = g_shared.vuRightMilli.load();
     const bool playing = g_shared.streamActive.load() && !g_shared.hostMuted.load();
-    const bool warn = (g_perf.state == PERF_STATE_WARN) || (g_perf.state == PERF_STATE_ACTIVE);
+    const bool warn = g_perf.state == PERF_STATE_ACTIVE;     // gawat -> panik
+    const bool light = g_perf.state == PERF_STATE_WARN;      // ringan -> siaga
     if (warn) {
       if (g_perf.reason == PERF_REASON_UNDERRUN)      panicWhy = "DATA TELAT";
       else if (g_perf.reason == PERF_REASON_LATE)     panicWhy = "DSP TELAT";
@@ -552,7 +554,9 @@ private:
     uint32_t cl, cr;
     vuForDisplay(cl, cr, false);
     const bool hiSound = cl >= 5U || cr >= 5U || g_shared.hostVol01dB.load() <= -VU_COMP_MAX_01DB;
-    mood = mk.step(millis(), playing, vl > vr ? vl : vr, warn, hiRes, hiSound);
+    mood = mk.step(millis(), playing, vl > vr ? vl : vr, warn, hiRes, hiSound, light,
+                   g_resetByWdt && millis() < 4000U,
+                   g_aksiUntil && (int32_t)(g_aksiUntil - millis()) > 0);
   }
 
   // 0.8.1: isi satu baris maskot (maks 10 huruf agar muat di kolom 64 px)
@@ -590,7 +594,9 @@ private:
   void drawMaskot() {
     static const unsigned char* const BMP[] = { maskot_normal, maskot_kedip, maskot_panik1, maskot_panik2,
                                                 maskot_ngantuk, maskot_tidur1, maskot_tidur2,
-                                                maskot_semangat1, maskot_semangat2 };
+                                                maskot_semangat1, maskot_semangat2,
+                                                maskot_bingung1, maskot_bingung2, maskot_mencari1, maskot_mencari2,
+                                                maskot_beraksi1, maskot_beraksi2, maskot_siaga1, maskot_siaga2 };
     const OledCfg& c = g_sysCfg.oled;
     const bool kecil = mkMode(c) == MKM_KECIL, kanan = mkRight(c);
     OledCtx cx; fillCtx(cx);
@@ -603,6 +609,12 @@ private:
       uint8_t it = mkRow(c, i);
       if (i == 3 && maskotPanik() && !adaStatus) it = MKI_STATUS;   // penyebab panik selalu tampil
       char b[16]; mkText(it, cx, b, sizeof b);
+      if (i == 3) {                  // ucapan Knight (maks 10 huruf)
+        if (mood == MK_BINGUNG1 || mood == MK_BINGUNG2) snprintf(b, sizeof b, "LHO? RESET");
+        else if (mood == MK_CARI1 || mood == MK_CARI2)  snprintf(b, sizeof b, "SUARA MANA");
+        else if (mood == MK_AKSI1 || mood == MK_AKSI2)   snprintf(b, sizeof b, "TAK PLAY!");
+        else if (mood == MK_SIAGA1 || mood == MK_SIAGA2) snprintf(b, sizeof b, "AKU JAGA");
+      }
       oled.setCursor(tx, kecil ? i * 8 : 2 + i * 11); oled.print(b);
     }
     uint32_t l = 0, r = 0;

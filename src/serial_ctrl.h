@@ -670,6 +670,7 @@ private:
       for (uint32_t i = 0; i < 6; i++)
         if (strcmp(cmd, F[i]) == 0 && nTok >= 2) {
           g_fx5Bits = isOnStr(tok[1]) ? (g_fx5Bits | (1UL << i)) : (g_fx5Bits & ~(1UL << i));
+          markUiConfigDirty();
           sendLine(io, isWeb, "OK: efek diubah");
           return;
         }
@@ -679,6 +680,43 @@ private:
       for (uint32_t i = 0; i < 6; i++)
         if (strcmp(tok[1], M[i]) == 0) { g_fx5Gen = i; sendLine(io, isWeb, "OK: generator"); return; }
       sendLine(io, isWeb, "ERR: GEN PINK|SWEEP|L|R|PHASE|OFF");
+      return;
+    }
+    if (strcmp(cmd, "AUTOPLAY") == 0) {
+      if (nTok >= 2) {
+        const int v = atoi(tok[1]);
+        if (isOnStr(tok[1]) && v == 0) g_autoPlaySec = 5;
+        else if (v == 0) g_autoPlaySec = 0;
+        else g_autoPlaySec = (uint8_t)(v < 3 ? 3 : (v > 60 ? 60 : v));
+        markUiConfigDirty();
+      }
+      char j[40];
+      snprintf(j, sizeof(j), "{\"t\":\"autoplay\",\"s\":%u}", (unsigned)g_autoPlaySec);
+      sendLine(io, isWeb, j);
+      return;
+    }
+    if (strcmp(cmd, "MODE") == 0 && nTok >= 2) {
+      // EQ 10 band (0,1 dB): 31 62 125 250 500 1k 2k 4k 8k 16k. Mengganti EQ slot preset yang aktif.
+      static const char* const N[] = { "FLAT", "SANTAI", "BASS", "VOKAL" };
+      static const int16_t G[4][10] = {
+        {  0,  0,  0,  0,  0,  0,   0,   0,   0,   0 },
+        { 10, 10, 10,  0,  0,  0, -10, -20, -20, -10 },
+        { 40, 40, 20,  0,  0,  0,   0,   0,   0,   0 },
+        {-10,-10,  0,  0, 10, 20,  30,  10,   0,   0 } };
+      static const int16_t PRE[4] = { 0, -10, -40, -30 };
+      for (int m = 0; m < 4; m++)
+        if (strcmp(tok[1], N[m]) == 0) {
+          for (int b = 0; b < 10; b++) g_activeDap.eqGain01dB[b] = G[m][b];
+          g_activeDap.eqEnabled = m != 0;
+          g_activeDap.preampEnabled = PRE[m] != 0;
+          g_activeDap.preamp01dB = PRE[m];
+          if (m != 0) g_activeDap.bitPerfectBypass = false;
+          publishDapConfigToCore1(g_activeDap, g_shared.sampleRateHz.load());
+          markUiConfigDirty();
+          sendLine(io, isWeb, "OK: mode suara diganti");
+          return;
+        }
+      sendLine(io, isWeb, "ERR: MODE FLAT|SANTAI|BASS|VOKAL");
       return;
     }
     if (strcmp(cmd, "FX") == 0) {

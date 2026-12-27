@@ -8,6 +8,7 @@
 #include "dsp_audio.h"
 #include "usb_audio_hid.h"   // uac2DrainRxTask()
 
+#include "fx5.h"
 #define FLASH_MAGIC_CODE  0x4B4E4754UL // "KNGT"
 #define FLASH_STRUCT_VER  0x0007
 #define FLASH_STRUCT_VER_V6 0x0006
@@ -16,7 +17,7 @@
 #define FLASH_STRUCT_VER_V3 0x0003
 #define EEPROM_TOTAL_SIZE 2048
 
-static_assert(sizeof(FlashImage) <= EEPROM_TOTAL_SIZE - 4, "FlashImage melebihi ukuran EEPROM");
+static_assert(sizeof(FlashImage) <= EEPROM_TOTAL_SIZE - 16, "FlashImage melebihi ukuran EEPROM");
 
 static bool     s_dspDirty         = false;
 static bool     s_uiDirty          = false;
@@ -72,6 +73,23 @@ inline void flashResumeAudio() {
   g_shared.flashMuteAck.store(false);
 }
 
+// Data tambahan (efek + autoplay) di ujung EEPROM, tidak mengubah format FlashImage lama.
+struct ExtraCfg { uint32_t magic; uint8_t fx, apSec, rsv0, rsv1; uint32_t crc; };
+#define EXTRA_MAGIC 0x4B455831UL
+#define EXTRA_ADDR  (EEPROM_TOTAL_SIZE - (int)sizeof(ExtraCfg))
+static inline ExtraCfg makeExtra() {
+  ExtraCfg e = { EXTRA_MAGIC, (uint8_t)g_fx5Bits, g_autoPlaySec, 0, 0, 0 };
+  e.crc = calcCrc32((const uint8_t*)&e, offsetof(ExtraCfg, crc));
+  return e;
+}
+inline void loadExtra(bool restoreFx) {
+  ExtraCfg e = {};
+  EEPROM.get(EXTRA_ADDR, e);
+  if (e.magic != EXTRA_MAGIC || e.crc != calcCrc32((const uint8_t*)&e, offsetof(ExtraCfg, crc))) return;
+  if (restoreFx) g_fx5Bits = e.fx & 0x3F;
+  g_autoPlaySec = (e.apSec >= 3 && e.apSec <= 60) ? e.apSec : 0;
+}
+
 inline void saveAllToFlashNow() {
   if (g_sysCfg.activePresetIdx >= 5) {
     g_sysCfg.activePresetIdx = 0;
@@ -90,7 +108,10 @@ inline void saveAllToFlashNow() {
 
   FlashImage existing = {};
   EEPROM.get(0, existing);
-  if (memcmp(&existing, &img, sizeof(FlashImage)) == 0) {
+  const ExtraCfg ex = makeExtra();
+  ExtraCfg exOld = {};
+  EEPROM.get(EXTRA_ADDR, exOld);
+  if (memcmp(&existing, &img, sizeof(FlashImage)) == 0 && memcmp(&exOld, &ex, sizeof(ExtraCfg)) == 0) {
     clearConfigDirty();
     return;
   }
@@ -100,6 +121,7 @@ inline void saveAllToFlashNow() {
   bool quiesced = flashQuiesceAudio();
 
   EEPROM.put(0, img);
+  EEPROM.put(EXTRA_ADDR, ex);
   EEPROM.commit();
 
   if (quiesced) {

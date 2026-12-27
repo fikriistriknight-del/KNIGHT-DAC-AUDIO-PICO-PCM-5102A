@@ -112,6 +112,8 @@ void setup() {
   watchdog_enable(KNIGHT_WATCHDOG_MS, true);   // v0.5.7: aktif SEBELUM overclock; hang saat boot -> reset -> fallback
 #endif
   loadAllFromFlash();                          // dibaca di clock build (240 MHz) agar safeMode bisa dipakai
+  loadExtra(!(g_resetByWdt && g_wdtCount >= 2));   // reset beruntun: efek tidak dipulihkan
+  autoPlayBoot();
   watchdog_update();
   // v0.5.8: boot sebelumnya berjalan di overclock lalu berakhir reset watchdog/HardFault -> cabut persetujuan OC
   // dan simpan (boot: belum ada streaming, aman menulis Flash). Mode Aman (bit0) tidak disentuh.
@@ -132,7 +134,7 @@ void setup() {
   // Izinkan Core 1 langsung menginisialisasi mesin audio sebelum USB & logo boot berjalan
   g_core0SetupDone.store(true, std::memory_order_release);
 
-  initUsbComposite();
+  initUsbComposite(g_resetByWdt ? 1500 : 300);
   watchdog_update();
   g_serialCtrl.begin();
   g_ui.begin();                                // watchdog sudah aktif: boot & init OLED ikut dijaga
@@ -192,6 +194,8 @@ void loop() {
   // Prioritaskan pengurasan FIFO TinyUSB Audio di awal setiap siklus Core 0
   dbgCrumb(1);
   uac2DrainRxTask();
+  usbStallRecover(millis());
+  autoPlayTick(millis());
 
   if (g_shared.recalcDspReq.exchange(false)) {
     publishDapConfigToCore1(g_activeDap, g_shared.sampleRateHz.load());

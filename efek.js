@@ -20,6 +20,16 @@
   note.textContent = 'Nada uji (tidak perlu memutar musik; volume kecil; mati sendiri 60 detik):';
   box.appendChild(note);
   const gb = GEN.map((g) => mk(g, () => kd.sendCmd('GEN ' + g)));
+  const label = (t) => { const d = document.createElement('div'); d.textContent = t; box.appendChild(d); };
+  label('Mode suara (mengganti EQ preset yang aktif):');
+  ['FLAT', 'SANTAI', 'BASS', 'VOKAL'].forEach((m) => mk(m, () => kd.sendCmd('MODE ' + m)));
+  label('Auto play setelah reset karena crash:');
+  const ap = document.createElement('select');
+  [0, 3, 5, 10, 15, 30, 60].forEach((v) => ap.add(new Option(v ? v + ' detik' : 'OFF', v)));
+  ap.onchange = () => { if (!kd.isConnected()) { kd.showToast('Hubungkan DAC dulu'); return; } kd.sendCmd('AUTOPLAY ' + ap.value); };
+  box.appendChild(ap);
+  kd.on('autoplay', (m) => { ap.value = String(m.s | 0); });
+  kd.on('conn', () => setTimeout(() => { if (kd.isConnected()) kd.sendCmd('AUTOPLAY', true); }, 1500));
   const draw = () => {
     fb.forEach((b, i) => { const on = !!((bits >> i) & 1); b.textContent = FX[i][1] + (on ? ': ON' : ': OFF'); b.classList.toggle('active', on); });
     gb.forEach((b, i) => b.classList.toggle('active', i === gen));
