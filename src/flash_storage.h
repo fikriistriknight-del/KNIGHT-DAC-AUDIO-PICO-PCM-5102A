@@ -82,6 +82,9 @@ static inline ExtraCfg makeExtra() {
   e.crc = calcCrc32((const uint8_t*)&e, offsetof(ExtraCfg, crc));
   return e;
 }
+// Cap build diletakkan SEBELUM ExtraCfg. Dulu di EEPROM_TOTAL_SIZE-4 sehingga menimpa ExtraCfg.crc.
+#define STAMP_ADDR  (EXTRA_ADDR - (int)sizeof(uint32_t))
+static_assert((int)sizeof(FlashImage) <= STAMP_ADDR, "FlashImage menimpa cap build");
 inline void loadExtra(bool restoreFx) {
   ExtraCfg e = {};
   EEPROM.get(EXTRA_ADDR, e);
@@ -351,12 +354,17 @@ inline void loadAllFromFlash() {
   static const char kBuild[] = __DATE__ " " __TIME__;
   const uint32_t stamp = calcCrc32((const uint8_t*)kBuild, sizeof(kBuild));
   uint32_t oldStamp = 0;
-  EEPROM.get(EEPROM_TOTAL_SIZE - 4, oldStamp);
+  EEPROM.get(STAMP_ADDR, oldStamp);
   if (oldStamp != stamp) {
     g_sysCfg.screenMode = SCR_NORMAL;
     if (g_sysCfg.brightnessPct < 50) g_sysCfg.brightnessPct = 80;
-    EEPROM.put(EEPROM_TOTAL_SIZE - 4, stamp);
+    EEPROM.put(STAMP_ADDR, stamp);
+    // Muat efek/autoplay dulu agar simpan di bawah tidak menimpanya dengan nilai kosong.
+    // Bit efek dikembalikan: keputusan memulihkannya tetap di loadExtra() pada setup().
+    const auto fxKeep = g_fx5Bits;
+    loadExtra(true);
     saveAllToFlashNow();
+    g_fx5Bits = fxKeep;
     EEPROM.commit();
   }
 

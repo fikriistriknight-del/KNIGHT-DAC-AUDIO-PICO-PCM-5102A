@@ -58,7 +58,7 @@ CHECK(infinite.length >= 3 && infinite.every((s) => /data-fx="full"/.test(s)), '
 // statis: sw & html
 const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8'), html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 CHECK(/'\.\/fx\.js'/.test(sw), 'sw.js meng-cache fx.js');
-CHECK(/knight-dac-rp2040-v0\.8\.2'/.test(sw), 'versi cache dinaikkan (v0.8.2)');
+CHECK(/knight-dac-rp2040-v0\.8\.3'/.test(sw), 'versi cache dinaikkan (v0.8.3)');
 CHECK(html.indexOf('./fx.js') > html.indexOf('./spectrum.js') && html.indexOf('./fx.js') < html.indexOf('./kd.js'), 'fx.js dimuat setelah spectrum.js, sebelum kd.js');
 ['fxBar', 'fxNote'].forEach((id) => CHECK(html.includes('id="' + id + '"'), 'id ' + id + ' ada di index.html'));
 CHECK(['full', 'lite', 'off'].every((m) => html.includes('data-fx="' + m + '"')), 'tiga tombol mode ada');

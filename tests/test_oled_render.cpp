@@ -16,6 +16,7 @@ PerfProtect g_perf; AnaShared g_anaShared; AnaCtl g_anaCtl;
 void uac2DrainRxTask() {}
 static inline void dbgCrumb(uint32_t) {}
 static inline void watchdog_update() {}
+static bool g_resetByWdt = false;   // aslinya di wdt_diag.h (include-nya dibuang untuk tes host)
 #define private public
 #define DisplayUi LegacyDisplayUi
 #include "legacy/ui_display_v060.h"
@@ -175,7 +176,7 @@ int main() {
   { resetWorld(); DisplayUi u; u.oledReady = true; u.curPage = OLED_L_CLASSIC; g_diag.oledOk.store(true);
     CHECK(!crashScreenDue(1000), "boot normal: tidak tampil");
     g_crash = CrashView(); g_crash.valid = true; g_crash.fault = true; g_crash.stage = 5; g_crash.pc = 0x10012345; g_crash.core = 0; g_crash.count = 1;
-    CHECK(crashScreenDue(1000) && crashScreenDue(59999) && !crashScreenDue(70000) && crashScreenDue(120001) && !crashScreenDue(126000), "jadwal tampil");
+    CHECK(!crashScreenDue(1000) && crashScreenDue(4000) && crashScreenDue(59999) && !crashScreenDue(70000) && crashScreenDue(120001) && !crashScreenDue(126000), "jadwal tampil");
     u.oled.clearDisplay(); u.drawCrash(); CHECK(ink(frame(u.oled)) > 300, "layar crash tergambar"); dumpPbm(u.oled, "crash");
     g_crash.fault = false; g_crash.core = -1; u.oled.clearDisplay(); u.drawCrash(); dumpPbm(u.oled, "hang");
     CHECK(std::string(crashStageName(5)) == "SIMPAN FLASH", "nama tahap 5");

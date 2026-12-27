@@ -15,7 +15,7 @@ void uac2DrainRxTask() {}
 static void stampBuild() {   // anggap firmware ini sudah pernah boot (cap build sama) agar screenMode tidak di-reset
   static const char kBuild[] = __DATE__ " " __TIME__;
   uint32_t s = calcCrc32((const uint8_t*)kBuild, sizeof(kBuild));
-  EEPROM.put(EEPROM_TOTAL_SIZE - 4, s);
+  EEPROM.put(STAMP_ADDR, s);
 }
 static void wipe() { memset(EEPROM.buf, 0xFF, sizeof(EEPROM.buf)); memset(&g_sysCfg, 0, sizeof g_sysCfg); memset(g_presets, 0, sizeof g_presets); memset(&g_activeDap, 0, sizeof g_activeDap); s_dspDirty = s_uiDirty = false; }
 template <typename T> static void finishImg(T& img) { img.crc32 = calcCrc32((const uint8_t*)&img, offsetof(T, crc32)); }
@@ -85,6 +85,13 @@ int main() {
     SystemConfig s0 = g_sysCfg; memset(&g_sysCfg, 0, sizeof g_sysCfg); memset(g_presets, 0, sizeof g_presets); memset(&g_activeDap, 0, sizeof g_activeDap);
     loadAllFromFlash();
     CHECK(g_sysCfg.brightnessPct == 42 && g_sysCfg.activePresetIdx == 1 && g_activeDap.eqGain01dB[0] == -37 && g_activeDap.preamp01dB == -55, "round-trip simpan/muat"); (void)s0; }
+  // ---- cap build tidak boleh merusak efek/autoplay (boot biasa & firmware baru) ----
+  { wipe(); stampBuild(); loadAllFromFlash(); g_fx5Bits = 0x05; g_autoPlaySec = 10; saveAllToFlashNow();
+    g_fx5Bits = 0; g_autoPlaySec = 0; loadAllFromFlash(); loadExtra(true);
+    CHECK(g_fx5Bits == 0x05 && g_autoPlaySec == 10, "boot biasa: efek & autoplay utuh");
+    uint32_t lain = 1; EEPROM.put(STAMP_ADDR, lain); g_fx5Bits = 0; g_autoPlaySec = 0; loadAllFromFlash(); loadExtra(true);
+    CHECK(g_fx5Bits == 0x05 && g_autoPlaySec == 10, "firmware baru: efek & autoplay utuh");
+    g_fx5Bits = 0; g_autoPlaySec = 0; }
   // ---- sanitize ----
   { wipe(); g_sysCfg.activePresetIdx = 9; g_sysCfg.screenMode = 99; g_sysCfg.brightnessPct = 3; g_sysCfg.vuSensitivityPct = 9999; g_sysCfg.bootLogoMs = 60000; g_sysCfg.dacOutputMode = 77; g_sysCfg.perfRecoverPct = 5; g_sysCfg.clkMhz96 = 307; sanitizeSysCfg();
     CHECK(g_sysCfg.activePresetIdx == 0 && g_sysCfg.screenMode == SCR_NORMAL && g_sysCfg.brightnessPct == 80 && g_sysCfg.vuSensitivityPct == 100 && g_sysCfg.bootLogoMs == BOOT_SPLASH_MS && g_sysCfg.dacOutputMode == DAC_OUT_PCM_I2S && g_sysCfg.perfRecoverPct == 60 && g_sysCfg.clkMhz96 == 0, "sanitizeSysCfg memperbaiki nilai di luar rentang"); }
