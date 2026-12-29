@@ -18,6 +18,13 @@
   const rows = [1, 2, 3, 4].map((n) => sel('Baris ' + n, ITEMS));
   mode.onchange = side.onchange = () => send('OLED MASKOT ' + mode.value + ' ' + side.value);
   rows.forEach((r) => { r.onchange = () => send('OLED MROWS ' + rows.map((x) => x.value).join(' ')); });
+  const tin = document.createElement('input');
+  tin.type = 'text'; tin.maxLength = 40; tin.placeholder = 'Ketik teks untuk layar OLED';
+  const tbtn = el('button', 'Tampilkan teks'); tbtn.type = 'button'; tbtn.className = 'btn btn-sm';
+  tbtn.onclick = () => send(('OLED TEKS ' + tin.value.replace(/[^\x20-\x7e]/g, '')).trim());
+  const tdel = el('button', 'Hapus teks'); tdel.type = 'button'; tdel.className = 'btn btn-sm';
+  tdel.onclick = () => { tin.value = ''; send('OLED TEKS'); };
+  box.append(tin, tbtn, tdel);
   const binfo = el('div', 'Baterai HP: menunggu');
   const kbtn = el('button', 'Audio Detection: OFF'); kbtn.type = 'button'; kbtn.className = 'btn btn-sm';
   kbtn.onclick = () => send('KAD ' + (kadOn ? 'OFF' : 'ON'));

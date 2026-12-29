@@ -128,7 +128,7 @@ function fakeEnv(opts) {
 const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8'), sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8'), css = fs.readFileSync(path.join(root, 'kd.css'), 'utf8');
 CHECK(/id="ovEqCard"/.test(html) && /data-tab="ovw" id="ovEqCard"/.test(html), 'kartu kurva ada di halaman Overview (data-tab=ovw)');
 CHECK(html.indexOf('./eq_curve.js') > html.indexOf('./iem_profile.js') && html.indexOf('./eq_curve.js') < html.indexOf('./kd.js'), 'eq_curve.js dimuat setelah iem_profile.js dan sebelum kd.js');
-CHECK(/'\.\/eq_curve\.js'/.test(sw) && /knight-dac-rp2040-v0\.8\.5'/.test(sw), 'sw.js: eq_curve.js di-precache + versi cache dinaikkan');
+CHECK(/'\.\/eq_curve\.js'/.test(sw) && /knight-dac-rp2040-v0\.8\.7'/.test(sw), 'sw.js: eq_curve.js di-precache + versi cache dinaikkan');
 CHECK(/prefers-reduced-motion/.test(fs.readFileSync(path.join(root, 'eq_curve.js'), 'utf8')) && /\.eqc-cv \{ height: 200px/.test(css), 'tinggi kanvas tetap (tanpa layout bergeser) + reduced-motion dihormati');
 CHECK(!/(^|[^.\w])(?:import|require)\s*\(/.test(fs.readFileSync(path.join(root, 'eq_curve.js'), 'utf8')) && !/https?:\/\//.test(fs.readFileSync(path.join(root, 'eq_curve.js'), 'utf8')), 'tanpa library/jaringan eksternal');
 

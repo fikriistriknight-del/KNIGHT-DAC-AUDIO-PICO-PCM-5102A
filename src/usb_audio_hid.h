@@ -183,6 +183,9 @@ inline void initUsbComposite(uint32_t offMs = 300) {
   TinyUSBDevice.setProductDescriptor(USB_PRODUCT_NAME);
   TinyUSBDevice.setID(USB_VID_DEFAULT, USB_PID_DEFAULT);
 
+  // v0.8.6: buffer bawaan 256 byte tidak cukup (259), sehingga interface HID ditolak diam-diam.
+  static uint8_t s_cfgDesc[384];
+  TinyUSBDevice.setConfigurationBuffer(s_cfgDesc, sizeof(s_cfgDesc));
   TinyUSBDevice.addInterface(g_usbAudio);
   g_usbWeb.setStringDescriptor("KNIGHT WEBUSB CTRL");
   g_usbWeb.begin();

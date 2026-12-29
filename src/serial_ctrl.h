@@ -530,6 +530,19 @@ private:
     // OLED GET | LAYOUT <nama> | TIMEOUT <dim> <sleep> | CYCLE <0|3..60> | PAGES <mask> | INFO <mask> | SENS <5..40>
     //      | REFRESH <NORMAL|ECO|FAST> | CUSTOM <i0> <i1> <i2> <i3> | DEFAULT
     if (strcmp(cmd, "OLED") == 0 && nTok >= 2) {
+      if (strcmp(tok[1], "TEKS") == 0) {                       // OLED TEKS <isi> | OLED TEKS (hapus)
+        const char* p = rawCopy;                               // huruf besar/kecil dipertahankan
+        for (int w = 0; w < 2; w++) {
+          while (*p == ' ' || *p == '\t') p++;
+          while (*p && *p != ' ' && *p != '\t') p++;
+        }
+        while (*p == ' ' || *p == '\t') p++;
+        snprintf(g_oledText, sizeof g_oledText, "%s", p);
+        g_oledText[strcspn(g_oledText, "\r\n")] = '\0';
+        ui.wakeFromSleep();
+        sendLine(io, isWeb, g_oledText[0] ? "OK: teks tampil di OLED" : "OK: teks OLED dihapus");
+        return;
+      }
       if (handleOledCmd(tok, nTok, ui, io, isWeb)) return;
     }
     // ANA ON/OFF: nyalakan/matikan Audio Analyzer ringan (default OFF) — dibutuhkan layout OLED "ANALYZER" (3 pita).

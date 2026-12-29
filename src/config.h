@@ -43,7 +43,7 @@
 #endif
 #define USB_PRODUCT_NAME   "KNIGHT-PCM 5102A AUDIO PICO"
 #define USB_MANUFACTURER   "KNIGHT AUDIO LAB"
-#define FW_VERSION         "0.8.5"
+#define FW_VERSION         "0.8.7"
 
 // Clock (v0.5.7). Rentang 100..312 MHz (flash QSPI berjalan di clock/4 lewat boot2, jadi aman sampai 312).
 // Internal selalu kHz: clock boot 307,2 MHz TIDAK bisa dinyatakan sebagai MHz bulat. Konfigurasi menyimpan

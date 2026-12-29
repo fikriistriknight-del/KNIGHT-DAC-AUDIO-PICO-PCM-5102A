@@ -562,3 +562,17 @@ input[type=range] { accent-color: var(--accent); }
 header { flex-wrap: wrap; row-gap: 8px; }
 .card { min-width: 0; overflow-wrap: anywhere; }
 #sdTheme { display: none; }
+
+/* v0.8.7: daftar pilihan bertema (Chrome 135+). Browser lama tetap memakai menu bawaan versi gelap. */
+select { color-scheme: dark; }
+select option { background: #17181d; color: #fff; }
+@supports (appearance: base-select) {
+  select, ::picker(select) { appearance: base-select; }
+  select { background: rgba(0,0,0,.55); color: #fff; border: 1px solid rgba(255,255,255,.18); border-radius: 999px; padding: 8px 16px; min-height: 40px; }
+  select::picker-icon { margin-inline-start: auto; opacity: .7; }
+  ::picker(select) { background: #15161b; border: 1px solid rgba(255,255,255,.2); border-radius: 18px; padding: 6px; margin-block: 6px; max-height: 50vh; overflow-y: auto; box-shadow: 0 12px 32px rgba(0,0,0,.6); }
+  select option { display: flex; align-items: center; gap: 8px; min-height: 42px; padding: 8px 14px; border-radius: 12px; background: transparent; }
+  select option:hover, select option:focus-visible { background: rgba(255,255,255,.1); }
+  select option:checked { background: #fff; color: #000; font-weight: 700; }
+  select option::checkmark { order: 1; margin-inline-start: auto; }
+}

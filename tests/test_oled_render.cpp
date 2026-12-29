@@ -26,6 +26,7 @@ static bool g_resetByWdt = false;   // aslinya di wdt_diag.h (include-nya dibuan
 #undef private
 
 static void resetWorld() {
+  g_vuAuto = false;
   g_msNow = 1000;
   initDefaultPresets(g_sysCfg, g_presets);
   g_activeDap = g_presets[0].dap;
@@ -122,6 +123,11 @@ int main() {
     int ticksNormal = 0, ticksSens = 0; for (int x = 12; x < 126; x++) ticksNormal += u.oled.px(x, 47);
     g_sysCfg.vuSensitivityPct = 200; u.oled.clearDisplay(); u.drawMainScreen(); for (int x = 12; x < 126; x++) ticksSens += u.oled.px(x, 47);
     CHECK(ticksNormal == 5 && ticksSens == 2, "VUPEAK: 5 tanda dB @100%%, 2 @200%% (tanda yang melewati skala penuh dibuang; %d/%d)", ticksNormal, ticksSens); }
+  { // v0.8.6: skala otomatis, lagu pelan (100 permil) tetap mengisi bar sampai 80%
+    resetWorld(); g_vuAuto = true; g_shared.vuLeftMilli.store(100); g_shared.vuRightMilli.store(100);
+    DisplayUi u; uint32_t l = 0, r = 0;
+    for (int i = 0; i < 2000; i++) u.vuLevels(l, r);
+    CHECK(l == 800 && r == 800, "VU otomatis: 100 permil -> %u/%u", (unsigned)l, (unsigned)r); }
   { // ANALYZER: OFF -> pesan; ON dengan data -> 3 batang sesuai urutan energi; sens mengubah tinggi
     resetWorld(); DisplayUi u; u.curPage = OLED_L_ANALYZER;
     u.oled.clearDisplay(); u.oled.setTextSize(1); u.oled.setTextColor(SSD1306_WHITE); u.drawMainScreen();

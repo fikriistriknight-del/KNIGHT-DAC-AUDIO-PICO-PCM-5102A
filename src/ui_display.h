@@ -326,6 +326,7 @@ public:
     oled.setTextColor(SSD1306_WHITE);
     if (crashScreenDue(millis())) drawCrash();
     else if (g_scopeOn && !maskotPanik()) drawScope();      // panik tetap diutamakan
+    else if (g_oledText[0] && !maskotPanik()) drawTeks();    // v0.8.6
     else if (mkMode(g_sysCfg.oled) != MKM_OFF && (maskotPanik() || curPage == OLED_L_CLASSIC)) drawMaskot();
     else drawMainScreen();
 
@@ -503,6 +504,16 @@ private:
   void vuLevels(uint32_t& l, uint32_t& r) {
     const uint32_t sens = g_sysCfg.vuSensitivityPct;
     vuForDisplay(l, r, g_shared.pcmTestTone.load() || g_fx5Gen != GEN_OFF);
+    // v0.8.6: skala otomatis mengikuti puncak musik (sama untuk direct driver maupun tidak).
+    // Puncak terbaru = 80% bar pada sensitivitas 100%. Lantai 30 permil agar noise tidak ikut dibesarkan.
+    static uint32_t ref = 1000U;
+    if (g_vuAuto) {
+      const uint32_t top = l > r ? l : r;
+      if (top >= ref) ref = top; else ref -= (ref >> 7) + 1U;
+      if (ref < 30U) ref = 30U;
+      l = (l * 800U) / ref;
+      r = (r * 800U) / ref;
+    }
     l = (l * sens) / 100U;
     r = (r * sens) / 100U;
     if (l > 1000U) l = 1000U;
@@ -669,6 +680,20 @@ private:
     }
   }
 
+  // v0.8.6: teks ketikan pengguna. <= 20 huruf dicetak besar, sisanya kecil (dibungkus otomatis).
+  void drawTeks() {
+    const bool besar = strlen(g_oledText) <= 20;
+    const int per = besar ? 10 : 21;
+    oled.setTextSize(besar ? 2 : 1);
+    char b[22];
+    const int n = (int)strlen(g_oledText);
+    for (int i = 0, y = 16; i < n; i += per, y += besar ? 18 : 10) {
+      snprintf(b, sizeof b, "%.*s", per, g_oledText + i);
+      oled.setCursor(0, y); oled.print(b);
+    }
+    oled.setTextSize(1);
+  }
+
   void drawMainScreen() {
     OledCtx cx;
     fillCtx(cx);
@@ -757,6 +782,7 @@ private:
     oled.setCursor(0, 52); oled.print("-dB");
     for (int i = 0; i < 5; i++) {
       const uint32_t pos = ((uint32_t)kPos[i] * g_sysCfg.vuSensitivityPct) / 100U;
+      if (g_vuAuto) break;                 // skala relatif: tanpa tanda dB
       if (pos > 1000U) continue;
       const int tx = 12 + (int)((pos * 112U) / 1000U);
       oled.drawFastVLine(tx, 46, 4, SSD1306_WHITE);

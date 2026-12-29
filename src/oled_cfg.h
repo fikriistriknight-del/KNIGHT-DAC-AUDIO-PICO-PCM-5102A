@@ -1,6 +1,8 @@
 // src/oled_cfg.h (v0.7.0) — konfigurasi tampilan OLED: logika MURNI (tanpa Arduino/GFX) agar bisa diuji di host.
 // Semua nilai divalidasi di sini; web hanya mengirim perintah teks, firmware yang memutuskan nilai akhir.
 #pragma once
+static bool g_vuAuto = true;         // v0.8.6: skala VU otomatis (false = skala absolut, dipakai tes)
+static char g_oledText[41];          // v0.8.6: teks ketikan untuk OLED (tidak disimpan ke flash)
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>

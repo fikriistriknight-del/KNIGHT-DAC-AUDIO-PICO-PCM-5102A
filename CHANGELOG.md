@@ -1,3 +1,12 @@
+## 0.8.7
+- Daftar pilihan (select) di web mengikuti tema.
+
+## 0.8.6 (BELUM diuji di hardware)
+- HID tombol/auto play: buffer deskriptor USB diperbesar.
+- Teks ketikan di OLED (OLED TEKS).
+- VU OLED skala otomatis.
+- Kartu maskot pindah ke tab OLED.
+
 ## 0.8.5 — tombol BOOTSEL + mul32 lebih ringan (BELUM diuji di hardware)
 - BOOTSEL saat firmware jalan = Play/Pause.
 - mul32 disusun per 32-bit; hasil identik.
