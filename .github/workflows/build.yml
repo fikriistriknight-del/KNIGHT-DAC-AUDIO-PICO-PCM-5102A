@@ -1,7 +1,7 @@
 name: Build KNIGHT DAC RP2040 Firmware
 on: { push: { branches: [ main, master ] }, pull_request: { branches: [ main, master ] }, workflow_dispatch: {} }
 env:
-  FW_VERSION: "0.8.3"
+  FW_VERSION: "0.8.4"
 jobs:
   host-tests:
     name: Tes host (DSP, clock PLL, ring, drift)

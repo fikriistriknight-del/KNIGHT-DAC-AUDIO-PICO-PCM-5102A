@@ -1,5 +1,5 @@
 // sw.js - Service Worker PWA untuk KNIGHT DAC // RP2040 WebUSB Controller
-const CACHE_NAME = 'knight-dac-rp2040-v0.8.3';
+const CACHE_NAME = 'knight-dac-rp2040-v0.8.4';
 
 // Daftar aset inti aplikasi kontrol WebUSB yang disimpan untuk akses offline
 const PRECACHE_ASSETS = [

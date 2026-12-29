@@ -1,3 +1,9 @@
+## 0.8.4 — perbaikan hitungan DSP
+- mul32: perkalian bagian bawah kini 32-bit (hasil identik, lebih ringan di M0+).
+- FX5: gain otomatis/micro/headroom kini sampai ke target dari dua arah.
+- FX5: tidak lagi memotong puncak di skala penuh sebelum limiter.
+- Belum diuji di perangkat.
+
 ## 0.8.3 — perbaikan tes CI dan EEPROM (BELUM diuji di hardware)
 - Bug: cap build menimpa CRC data efek/autoplay di EEPROM. Akibatnya setiap boot efek/autoplay hilang, layar dikembalikan ke NORMAL, dan kecerahan di bawah 50 % jadi 80 %.
 - Tes: render OLED bisa di-compile lagi; harapan versi dan jadwal layar crash disesuaikan.

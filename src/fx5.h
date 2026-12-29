@@ -11,6 +11,16 @@ static volatile uint32_t g_fx5Gen  = GEN_OFF;
 static inline int32_t fx5Mul(int32_t a, int32_t q16) { return (int32_t)(((int64_t)a * q16) >> 16); }
 static inline int32_t fx5Clamp(int32_t v) { return v > 134217727 ? 134217727 : (v < -134217728 ? -134217728 : v); }
 
+// Saturasi ke headroom DSP (+/-2^30, +18 dB); clip akhir ditangani limiter di processFrame().
+static inline int32_t fx5Sat(int64_t v) { return v > 1073741823LL ? 1073741823 : (v < -1073741823LL ? -1073741823 : (int32_t)v); }
+static inline int32_t fx5Gain(int32_t a, int32_t q16) { return fx5Sat(((int64_t)a * q16) >> 16); }
+// Penghalusan gain: langkah minimal 1 agar benar-benar sampai ke target dari kedua arah.
+static inline int32_t fx5Slew(int32_t now, int32_t tgt, int sh) {
+  int32_t step = (tgt - now) >> sh;
+  if (step == 0 && tgt > now) step = 1;
+  return now + step;
+}
+
 struct Fx5State {
   int32_t env = 0, avGain = 65536, avTgt = 65536, mdGain = 65536, mdTgt = 65536, head = 65536;
   int32_t lo[2] = {0, 0}, hi[2] = {0, 0}, fast = 0, slow = 0;
@@ -52,7 +62,7 @@ struct Fx5State {
   void release(int32_t& l, int32_t& r) {   // semua baru dimatikan: kembali ke gain 1 tanpa klik
     avGain = toUnity(avGain); mdGain = toUnity(mdGain); head = toUnity(head);
     const int32_t g = fx5Mul(fx5Mul(avGain, mdGain), head);
-    l = fx5Clamp(fx5Mul(l, g)); r = fx5Clamp(fx5Mul(r, g));
+    l = fx5Gain(l, g); r = fx5Gain(r, g);
     env = fast = slow = 0; avTgt = mdTgt = 65536; lo[0] = lo[1] = hi[0] = hi[1] = 0;
   }
 
@@ -75,11 +85,11 @@ struct Fx5State {
         if (micro && env < (1 << 21)) mdTgt = 103900;              // +4 dB untuk bagian pelan
       }
     }
-    avGain += (avTgt - avGain) >> 14;
-    mdGain += (mdTgt - mdGain) >> 12;
+    avGain = fx5Slew(avGain, avTgt, 14);
+    mdGain = fx5Slew(mdGain, mdTgt, 12);
     // headroom -3 dB selama ada efek yang menambah level
     const int32_t headTgt = (on & (FX5_LOUD | FX5_TRANS | FX5_WIDE)) || micro ? 46396 : 65536;
-    head += (headTgt - head) >> 9;
+    head = fx5Slew(head, headTgt, 9);
 
     int32_t g = fx5Mul(avGain, mdGain);
     g = fx5Mul(g, head);
@@ -90,8 +100,8 @@ struct Fx5State {
       if (fast > slow && fast > (1 << 15))
         g = fx5Mul(g, 65536 + (int32_t)((int64_t)((fast - slow) >> 10) * 32768 / ((fast >> 10) + 1)));  // maks +3,5 dB
     }
-    l = fx5Clamp(fx5Mul(l, g));
-    r = fx5Clamp(fx5Mul(r, g));
+    l = fx5Gain(l, g);
+    r = fx5Gain(r, g);
 
     if (on & FX5_LOUD) {                   // makin kecil volume HP, makin tebal bass/treble
       const int32_t q = volPct >= 100U ? 0 : (int32_t)(100U - volPct);
@@ -100,14 +110,14 @@ struct Fx5State {
         const int32_t x = *s[c];
         lo[c] += fx5Mul(x - lo[c], 1029);
         hi[c] += fx5Mul(x - hi[c], 35000);
-        *s[c] = fx5Clamp(x + fx5Mul(lo[c], q * 650) + fx5Mul(x - hi[c], q * 270));
+        *s[c] = fx5Sat((int64_t)x + fx5Gain(lo[c], q * 650) + fx5Gain(x - hi[c], q * 270));
       }
     }
     if (on & (FX5_WIDE | FX5_MONO)) {
-      const int32_t m = (l + r) >> 1;
-      const int32_t side = (on & FX5_MONO) ? 0 : fx5Mul((l - r) >> 1, 91750);
-      l = fx5Clamp(m + side);
-      r = fx5Clamp(m - side);
+      const int32_t m = (int32_t)(((int64_t)l + r) >> 1);
+      const int32_t side = (on & FX5_MONO) ? 0 : fx5Gain((int32_t)(((int64_t)l - r) >> 1), 91750);
+      l = fx5Sat((int64_t)m + side);
+      r = fx5Sat((int64_t)m - side);
     }
   }
 };

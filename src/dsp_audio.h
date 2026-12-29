@@ -194,7 +194,7 @@ static inline int64_t __not_in_flash_func(mul32)(int32_t a, int32_t b) {
   const int64_t  mid = (int64_t)((int32_t)al * bh) + (int64_t)(ah * (int32_t)bl);
   const int64_t  hh  = (int64_t)(ah * bh) * 4294967296LL;       // << 32
   const int64_t  mm  = mid * 65536LL;                           // << 16
-  const uint64_t ll  = (uint64_t)al * (uint64_t)bl;             // <= (2^16-1)^2, tidak overflow
+  const uint32_t ll  = al * bl;                                 // <= (2^16-1)^2: cukup 32-bit (M0+ tanpa mul 64-bit)
   return hh + mm + (int64_t)ll;
 }
 

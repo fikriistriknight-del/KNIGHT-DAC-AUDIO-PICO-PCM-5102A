@@ -18,5 +18,13 @@ int main(){
     for (uint32_t i = 0; i < 48000U * 60U; i++) { t.generate(GEN_L, l, r); if (l > pk) pk = l; assert(r == 0); }
     assert(pk > 3000000 && g_fx5Gen == GEN_L);
     t.generate(GEN_L, l, r); assert(l == 0 && g_fx5Gen == GEN_OFF); }
+  // Gain harus sampai ke target dari kedua arah, dan puncak di atas skala penuh tidak dipotong di sini
+  { int32_t g = 65536;
+    for (int i = 0; i < 400000; i++) g = fx5Slew(g, 80000, 14);
+    assert(g == 80000);
+    for (int i = 0; i < 400000; i++) g = fx5Slew(g, 32768, 14);
+    assert(g == 32768);
+    g_fx5Bits = FX5_MONO; Fx5State t; int32_t a = 300000000, b = 300000000; t.process(a, b, false, 100);
+    assert(a == 300000000 && b == 300000000); g_fx5Bits = 0; }
   puts("fx5 OK");
 }
