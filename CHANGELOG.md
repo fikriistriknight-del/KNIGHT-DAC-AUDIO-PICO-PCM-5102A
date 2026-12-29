@@ -1,3 +1,7 @@
+## 0.8.5 — tombol BOOTSEL + mul32 lebih ringan (BELUM diuji di hardware)
+- BOOTSEL saat firmware jalan = Play/Pause.
+- mul32 disusun per 32-bit; hasil identik.
+
 ## 0.8.4 — perbaikan hitungan DSP
 - mul32: perkalian bagian bawah kini 32-bit (hasil identik, lebih ringan di M0+).
 - FX5: gain otomatis/micro/headroom kini sampai ke target dari dua arah.

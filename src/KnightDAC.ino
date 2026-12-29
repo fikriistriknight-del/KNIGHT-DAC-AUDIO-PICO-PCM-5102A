@@ -196,6 +196,7 @@ void loop() {
   uac2DrainRxTask();
   usbStallRecover(millis());
   autoPlayTick(millis());
+  bootselTick(millis());       // v0.8.5
 
   if (g_shared.recalcDspReq.exchange(false)) {
     publishDapConfigToCore1(g_activeDap, g_shared.sampleRateHz.load());

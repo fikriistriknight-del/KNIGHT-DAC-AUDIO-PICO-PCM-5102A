@@ -37,6 +37,23 @@ static inline void autoPlayTick(uint32_t now) {
   s_apArmed = false;
 }
 
+// v0.8.5: tombol BOOTSEL = Play/Pause HP (HID consumer). Membaca BOOTSEL menjeda Core 1 sekejap.
+static inline void bootselTick(uint32_t now) {
+  static uint32_t last = 0;
+  static bool prev = false, sent = false;
+  if ((uint32_t)(now - last) < 50U) return;            // 20x per detik, sekaligus debounce
+  last = now;
+  const bool down = BOOTSEL;
+  if (down && !prev && s_apHid.ready()) {
+    s_apHid.sendReport16(0, 0x00CD);                   // Play/Pause
+    sent = true;
+  } else if (!down && sent && s_apHid.ready()) {
+    s_apHid.sendReport16(0, 0);                        // lepas tombol
+    sent = false;
+  }
+  prev = down;
+}
+
 // Stream terbuka tetapi paket berhenti 3 detik -> lepas-pasang USB sendiri (sekali per kejadian).
 static inline void usbStallRecover(uint32_t now) {
   static bool detached = false, used = false;

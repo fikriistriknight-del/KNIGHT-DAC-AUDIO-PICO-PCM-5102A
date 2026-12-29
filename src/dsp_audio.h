@@ -191,11 +191,15 @@ inline void publishDapConfigToCore1(const DapConfig& cfg, uint32_t sr = 0) {
 static inline int64_t __not_in_flash_func(mul32)(int32_t a, int32_t b) {
   const uint32_t al = (uint32_t)a & 0xFFFFU, bl = (uint32_t)b & 0xFFFFU;
   const int32_t  ah = a >> 16,               bh = b >> 16;      // geser kanan aritmetik (GCC)
-  const int64_t  mid = (int64_t)((int32_t)al * bh) + (int64_t)(ah * (int32_t)bl);
-  const int64_t  hh  = (int64_t)(ah * bh) * 4294967296LL;       // << 32
-  const int64_t  mm  = mid * 65536LL;                           // << 16
-  const uint32_t ll  = al * bl;                                 // <= (2^16-1)^2: cukup 32-bit (M0+ tanpa mul 64-bit)
-  return hh + mm + (int64_t)ll;
+  const int32_t  m1 = ah * (int32_t)bl, m2 = (int32_t)al * bh;
+  // v0.8.5: disusun per 32-bit dengan carry manual (tanpa geser/tambah int64 di Cortex-M0+)
+  uint32_t lo = al * bl;
+  int32_t  hi = ah * bh;
+  uint32_t t  = lo + ((uint32_t)m1 << 16);
+  hi += (m1 >> 16) + (int32_t)(t < lo);
+  lo  = t + ((uint32_t)m2 << 16);
+  hi += (m2 >> 16) + (int32_t)(lo < t);
+  return (int64_t)(((uint64_t)(uint32_t)hi << 32) | lo);
 }
 
 struct BiquadFilter {
