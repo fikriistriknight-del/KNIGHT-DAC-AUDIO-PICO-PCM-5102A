@@ -450,13 +450,28 @@ private:
       if (!argInt(io, isWeb, "VUSENS", tok[1], &sv)) return;
       int s = (int)sv;
       if (s < 50) s = 50;
-      if (s > 400) s = 400;
+      if (s > 700) s = 700;
       g_sysCfg.vuSensitivityPct = (uint16_t)s;
       markUiConfigDirty();
       ui.wakeFromSleep();
       char out[40];
       snprintf(out, sizeof(out), "OK: Sensitivitas VU = %d%%", s);
       sendLine(io, isWeb, out);
+      return;
+    }
+    if (strcmp(cmd, "VID") == 0 && nTok >= 2) {
+      if (strcmp(tok[1], "PLAY") == 0 || strcmp(tok[1], "play") == 0) {
+        int32_t pos = 0;
+        if (nTok >= 3 && !argInt(io, isWeb, "VID", tok[2], &pos)) return;
+        if (pos < 0) pos = 0;
+        g_vidStartMs = millis() - (uint32_t)pos;
+        g_vidOn = true;
+        ui.wakeFromSleep();
+        sendLine(io, isWeb, "OK: video diputar");
+      } else {
+        g_vidOn = false;
+        sendLine(io, isWeb, "OK: video berhenti");
+      }
       return;
     }
     if (strcmp(cmd, "BOOTMS") == 0 && nTok >= 2) {
@@ -1227,7 +1242,7 @@ private:
     sendLine(io, isWeb, "  SOFT = penghalus menuju 0 dBFS (puncak tidak dijamin = threshold); HARD = batas keras di threshold");
     sendLine(io, isWeb, "OUT PCM/PWM | TEST ON/OFF");
     sendLine(io, isWeb, "DIAG EDGE [CLEAR] | DIAG OLED FREEZE [ON [1..600]|OFF]  (diagnostik klik di tepi stream; tidak mengubah audio)");
-    sendLine(io, isWeb, "VU ON/OFF | VUSENS <50..400> | BOOTMS <0..5000>");
+    sendLine(io, isWeb, "VU ON/OFF | VUSENS <50..700> | BOOTMS <0..5000>");
     sendLine(io, isWeb, "SCR NORMAL/DIM/SLEEP/OFF | WAKE | BRI <10..100> | ROT <0/180>");
     sendLine(io, isWeb, "OLED LAYOUT <CLASSIC|VUPEAK|ANALYZER|INFO|SYSTEM|COMPACT|CUSTOM> | OLED TIMEOUT <dim> <sleep> | OLED CYCLE <0|3..60>");
     sendLine(io, isWeb, "OLED PAGES <mask> | OLED INFO <mask> | OLED SENS <5..40> | OLED REFRESH <NORMAL|ECO|FAST> | OLED CUSTOM <i0..i3> | OLED MASKOT | OLED MROWS | KAD ON/OFF | SCOPE ON/OFF | OLED GET|DEFAULT | ANA ON/OFF");

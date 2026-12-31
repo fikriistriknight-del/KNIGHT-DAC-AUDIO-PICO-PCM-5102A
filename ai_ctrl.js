@@ -66,7 +66,7 @@
     set_brightness: { desc: 'Kecerahan OLED', args: { pct: I(10, 100, '%') }, line: (c) => 'BRI ' + c.pct, want: (c) => ({ bri: c.pct }) },
     set_rotation: { desc: 'Putar layar OLED 180 derajat', args: { flipped: B }, line: (c) => 'ROT ' + (c.flipped ? '180' : '0'), want: (c) => ({ rot: c.flipped ? 1 : 0 }) },
     set_vu_meter: flag('VU', 'vuEn', 'VU meter di perangkat'),
-    set_vu_sensitivity: { desc: 'Sensitivitas VU', args: { pct: I(50, 400, '%') }, line: (c) => 'VUSENS ' + c.pct, want: (c) => ({ vuSens: c.pct }) },
+    set_vu_sensitivity: { desc: 'Sensitivitas VU', args: { pct: I(50, 700, '%') }, line: (c) => 'VUSENS ' + c.pct, want: (c) => ({ vuSens: c.pct }) },
     set_boot_logo: { desc: 'Durasi logo saat menyala', args: { ms: I(0, 5000, 'ms') }, line: (c) => 'BOOTMS ' + c.ms, want: (c) => ({ bootMs: c.ms }) },
     set_analyzer: { desc: 'Analyzer 3-pita di perangkat', args: { on: B }, line: (c) => 'ANA ' + onOff(c.on) },
     set_oled_layout: { desc: 'Layout OLED', args: { layout: E(...LAYOUTS) }, line: (c) => 'OLED LAYOUT ' + c.layout, want: (c) => ({ lay: LAYOUTS.indexOf(c.layout) }), src: 'oled' },

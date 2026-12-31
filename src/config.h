@@ -43,7 +43,7 @@
 #endif
 #define USB_PRODUCT_NAME   "KNIGHT-PCM 5102A AUDIO PICO"
 #define USB_MANUFACTURER   "KNIGHT AUDIO LAB"
-#define FW_VERSION         "0.8.7"
+#define FW_VERSION         "0.9.0 Special 2027"
 
 // Clock (v0.5.7). Rentang 100..312 MHz (flash QSPI berjalan di clock/4 lewat boot2, jadi aman sampai 312).
 // Internal selalu kHz: clock boot 307,2 MHz TIDAK bisa dinyatakan sebagai MHz bulat. Konfigurasi menyimpan
@@ -253,7 +253,7 @@ struct SystemConfig {
   bool     rotate180;
   uint8_t  activePresetIdx;     // 0..4 (P1..P5)
   uint8_t  dacOutputMode;       // DacOutputMode: 0=PCM I2S, 1=PICO PWM
-  uint16_t vuSensitivityPct;    // 50..400 % (default 100%)
+  uint16_t vuSensitivityPct;    // 50..700 % (default 100%)
   uint16_t bootLogoMs;          // 0..5000 ms (default 1500 ms)
   // --- Ditambahkan pada FLASH_STRUCT_VER 4 (WAJIB tetap di akhir struct) ---
   uint8_t  perfProtectEnabled;  // Automatic Performance Protection: 0=OFF, 1=ON (default ON)
@@ -469,10 +469,7 @@ extern SharedAudioState  g_shared;
 static inline void vuForDisplay(uint32_t& l, uint32_t& r, bool skipComp) {
   l = g_shared.vuLeftMilli.load();
   r = g_shared.vuRightMilli.load();
-  if (skipComp) return;
-  const int32_t vol = g_shared.hostVol01dB.load();
-  l = vuCompensate(l, g_shared.vuLeftPeakQ27.load(), vol);
-  r = vuCompensate(r, g_shared.vuRightPeakQ27.load(), vol);
+  (void)skipComp;   // v0.9.0: direct driver dan biasa diperlakukan sama (tanpa kompensasi volume)
 }
 extern SystemConfig      g_sysCfg;
 

@@ -15,6 +15,7 @@
 #include "maskot_knight.h"
 #include "maskot_knight_baru.h"
 #include "maskot_logic.h"
+#include "video_2027.h"
 #include "crash_info.h"
 #include "kad_view.h"
 
@@ -299,7 +300,7 @@ public:
   }
   uint8_t activeLayout() const { return curPage; }
   // Interval render untuk loop() Core 0 (ECO/NORMAL/FAST; FAST dibatasi pada >=96 kHz)
-  uint32_t refreshIntervalMs(uint32_t sampleRate) const { return oledRefreshMs(oledRef(g_sysCfg.oled), sampleRate); }
+  uint32_t refreshIntervalMs(uint32_t sampleRate) const { return g_vidOn ? 100U : oledRefreshMs(oledRef(g_sysCfg.oled), sampleRate); }
 
   // v0.7.1-dev: DIAG OLED FREEZE. Selama beku tidak ada render/flush, keepalive, atau perintah daya panel dari
   // firmware ini (penghitung g_diag.i2cTx membuktikannya). Berakhir otomatis; setelah itu frame digambar ulang.
@@ -325,6 +326,7 @@ public:
     oled.setTextSize(1);
     oled.setTextColor(SSD1306_WHITE);
     if (crashScreenDue(millis())) drawCrash();
+    else if (g_vidOn && !maskotPanik() && drawVideo()) {}
     else if (g_scopeOn && !maskotPanik()) drawScope();      // panik tetap diutamakan
     else if (g_oledText[0] && !maskotPanik()) drawTeks();    // v0.8.6
     else if (mkMode(g_sysCfg.oled) != MKM_OFF && (maskotPanik() || curPage == OLED_L_CLASSIC)) drawMaskot();
@@ -342,6 +344,13 @@ public:
   }
 
 private:
+  bool drawVideo() {
+    const uint32_t f = (uint32_t)(millis() - g_vidStartMs) / (1000U / VID_FPS);
+    if (f >= VID_FRAMES) { g_vidOn = false; return false; }
+    oled.drawBitmap((128 - VID_W) / 2, 0, vid2027 + f * VID_FRAME_BYTES, VID_W, VID_H, SSD1306_WHITE);
+    lastActivityMs = millis();
+    return true;
+  }
   // Pulihkan bus I2C yang mungkin macet (SDA tertahan rendah): sampai 9 pulsa SCL + kondisi STOP,
   // lalu aktifkan Wire lagi. Pada bus sehat tidak berefek (hanya satu STOP kosong).
   void i2cUnstick() {

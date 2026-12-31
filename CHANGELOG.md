@@ -1,6 +1,10 @@
 ## 0.8.7
 - Daftar pilihan (select) di web mengikuti tema.
 
+## 0.9.0 Special 2027
+- Video rahasia Tahun Baru: web (Info Knight, ketuk versi 5x) + OLED (`VID PLAY [ms]` / `VID STOP`).
+- VU meter: skala otomatis dimatikan, tanpa kompensasi volume, sensitivitas maksimal 700%.
+
 ## 0.8.6 (BELUM diuji di hardware)
 - HID tombol/auto play: buffer deskriptor USB diperbesar.
 - Teks ketikan di OLED (OLED TEKS).

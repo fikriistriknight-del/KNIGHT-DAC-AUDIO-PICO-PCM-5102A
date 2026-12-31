@@ -26,7 +26,7 @@ const srv = http.createServer((q, r) => { const f = path.join(root, q.url.split(
   CHECK(box.hidden === true, 'dialog awalnya tersembunyi');
   logo.click();
   CHECK(box.hidden === false && logo.getAttribute('aria-expanded') === 'true' && d.activeElement === $('kdAboutClose'), 'klik logo: terbuka, aria-expanded, fokus ke TUTUP');
-  const txt = box.textContent; CHECK(/KNIGHT DAC/.test(txt) && /PWA v0\.8\.7(?!-)/.test(txt) && /RP2040 \+ PCM5102A/.test(txt) && /EQ 10 band/.test(txt) && /Developer: Siknight\? \(Fikry\)/.test(txt) && /Support: claude\/chatgpt\/gemini/.test(txt), 'isi kartu: nama, versi, ringkasan, developer, support');
+  const txt = box.textContent; CHECK(/KNIGHT DAC/.test(txt) && /PWA v0\.9\.0 Special 2027(?!-)/.test(txt) && /RP2040 \+ PCM5102A/.test(txt) && /EQ 10 band/.test(txt) && /Developer: Siknight\? \(Fikry\)/.test(txt) && /Support: claude\/chatgpt\/gemini/.test(txt), 'isi kartu: nama, versi, ringkasan, developer, support');
   CHECK(!!box.querySelector('img.kd-about-av[alt="Avatar Knight"]'), 'avatar Knight ada di kartu');
   CHECK(txt.indexOf('Developer') < txt.indexOf('Support'), 'Support di bawah Developer');
   key('Escape'); CHECK(box.hidden === true && d.activeElement === logo, 'Esc menutup dan fokus kembali ke logo');

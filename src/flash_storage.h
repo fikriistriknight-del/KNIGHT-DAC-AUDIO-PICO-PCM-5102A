@@ -178,7 +178,7 @@ static inline void sanitizeSysCfg() {
   if (g_sysCfg.activePresetIdx >= 5) g_sysCfg.activePresetIdx = 0;
   if (g_sysCfg.screenMode > SCR_OFF) g_sysCfg.screenMode = SCR_NORMAL;
   if (g_sysCfg.brightnessPct < 10 || g_sysCfg.brightnessPct > 100) g_sysCfg.brightnessPct = 80;
-  if (g_sysCfg.vuSensitivityPct < 50 || g_sysCfg.vuSensitivityPct > 400) g_sysCfg.vuSensitivityPct = 100;
+  if (g_sysCfg.vuSensitivityPct < 50 || g_sysCfg.vuSensitivityPct > 700) g_sysCfg.vuSensitivityPct = 100;
   if (g_sysCfg.bootLogoMs > 5000) g_sysCfg.bootLogoMs = BOOT_SPLASH_MS;
   if (g_sysCfg.dacOutputMode > DAC_OUT_PICO_PWM) g_sysCfg.dacOutputMode = DAC_OUT_PCM_I2S;
   g_sysCfg.perfProtectEnabled = g_sysCfg.perfProtectEnabled ? 1 : 0;
