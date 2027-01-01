@@ -2,6 +2,8 @@
 #include <Arduino.h>
 #include <I2S.h>
 #include <PWMAudio.h>
+#include <hardware/pwm.h>
+#include "led_logic.h"
 #include "config.h"
 #include "usb_audio_hid.h"
 #include "dsp_audio.h"
@@ -138,6 +140,8 @@ void setup() {
   watchdog_update();
   g_serialCtrl.begin();
   g_ui.begin();                                // watchdog sudah aktif: boot & init OLED ikut dijaga
+  gpio_set_function(LED_BUILTIN, GPIO_FUNC_PWM);
+  pwm_set_enabled(pwm_gpio_to_slice_num(LED_BUILTIN), true);
   hangArm();
 }
 
@@ -181,6 +185,28 @@ static void anaGovTick(uint32_t now) {
   g_shared.anaEnabled.store(g_anaCtl.effective(), std::memory_order_relaxed);
 }
 
+// LED bawaan (GP25): denyut musik / kode kedip error (led_logic.h). PWM slice 4, terpisah dari PWM audio GP18/19.
+static LedState g_led;
+static void ledTick(uint32_t now) {
+  static uint32_t last = 0;
+  if ((uint32_t)(now - last) < 10U) return;
+  last = now;
+  uint8_t err = LED_OK;
+  if (g_perf.state == PERF_STATE_ACTIVE) {
+    if (g_perf.reason == PERF_REASON_UNDERRUN)      err = LED_ERR_UNDERRUN;
+    else if (g_perf.reason == PERF_REASON_LATE)     err = LED_ERR_LATE;
+    else if (g_perf.reason == PERF_REASON_RING)     err = LED_ERR_RING;
+    else if (g_perf.reason == PERF_REASON_DSP_LOAD) err = LED_ERR_LOAD;
+  }
+  if (!err && g_kad.on && g_kad.fault)          err = LED_ERR_SENSOR;
+  if (!err && g_resetByWdt && now < 30000U)     err = LED_ERR_RESET;
+  if (!err && !g_diag.oledOk.load() && now < 30000U) err = LED_ERR_OLED;
+  const uint32_t l = g_shared.vuLeftMilli.load(), r = g_shared.vuRightMilli.load();
+  const bool playing = g_shared.streamActive.load() && !g_shared.hostMuted.load();
+  const uint8_t v = g_led.step(now, err, playing, l > r ? l : r);
+  pwm_set_gpio_level(LED_BUILTIN, (uint16_t)(v * v));   // koreksi gamma (0..65025)
+}
+
 void loop() {
   static uint32_t lastUiRefreshMs = 0;
 
@@ -190,6 +216,7 @@ void loop() {
   measureCore0();
   dbgCrumb(7);
   g_ui.service();
+  ledTick(millis());
 
   // Prioritaskan pengurasan FIFO TinyUSB Audio di awal setiap siklus Core 0
   dbgCrumb(1);

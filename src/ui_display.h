@@ -14,6 +14,7 @@
 #include "perf_protect.h"
 #include "maskot_knight.h"
 #include "maskot_knight_baru.h"
+#include "maskot_knight_extra.h"
 #include "maskot_logic.h"
 #include "video_2027.h"
 #include "crash_info.h"
@@ -552,6 +553,7 @@ private:
   }
 
   MaskotState mk;
+  MaskotExtra mkx;
   uint8_t     mood     = MK_NORMAL;
   const char* panicWhy = "";
 
@@ -577,6 +579,9 @@ private:
     mood = mk.step(millis(), playing, vl > vr ? vl : vr, warn, hiRes, hiSound, light,
                    g_resetByWdt && millis() < 4000U,
                    g_aksiUntil && (int32_t)(g_aksiUntil - millis()) > 0);
+    OledCtx cx; fillCtx(cx);
+    mood = mkx.step(millis(), mood, playing, g_shared.hostMuted.load(), (uint8_t)g_shared.hostVolPct.load(), vl > vr ? vl : vr,
+                    g_kad.on && g_kad.fault, g_hpBatt.fresh(millis()) && g_hpBatt.pct < 15, cx.bitPerfect, g_vidOn);
   }
 
   // 0.8.1: isi satu baris maskot (maks 10 huruf agar muat di kolom 64 px)
@@ -616,7 +621,9 @@ private:
                                                 maskot_ngantuk, maskot_tidur1, maskot_tidur2,
                                                 maskot_semangat1, maskot_semangat2,
                                                 maskot_bingung1, maskot_bingung2, maskot_mencari1, maskot_mencari2,
-                                                maskot_beraksi1, maskot_beraksi2, maskot_siaga1, maskot_siaga2 };
+                                                maskot_beraksi1, maskot_beraksi2, maskot_siaga1, maskot_siaga2,
+                                                maskot_senang, maskot_love, maskot_wink, maskot_kaget, maskot_sedih, maskot_ssst,
+                                                maskot_musik1, maskot_musik2, maskot_lapar, maskot_keren, maskot_pesta };
     const OledCfg& c = g_sysCfg.oled;
     const bool kecil = mkMode(c) == MKM_KECIL, kanan = mkRight(c);
     OledCtx cx; fillCtx(cx);
@@ -634,6 +641,15 @@ private:
         else if (mood == MK_CARI1 || mood == MK_CARI2)  snprintf(b, sizeof b, "SUARA MANA");
         else if (mood == MK_AKSI1 || mood == MK_AKSI2)   snprintf(b, sizeof b, "TAK PLAY!");
         else if (mood == MK_SIAGA1 || mood == MK_SIAGA2) snprintf(b, sizeof b, "AKU JAGA");
+        else if (mood == MK_SENANG) snprintf(b, sizeof b, "HALO!");
+        else if (mood == MK_LOVE)   snprintf(b, sizeof b, "SUKA INI");
+        else if (mood == MK_KAGET)  snprintf(b, sizeof b, "WADUH!");
+        else if (mood == MK_SEDIH)  snprintf(b, sizeof b, "CEK AUDIO");
+        else if (mood == MK_SSST)   snprintf(b, sizeof b, "SSSTT..");
+        else if (mood == MK_MUSIK1 || mood == MK_MUSIK2) snprintf(b, sizeof b, "ASYIK~");
+        else if (mood == MK_LAPAR)  snprintf(b, sizeof b, "CAS DONG");
+        else if (mood == MK_KEREN)  snprintf(b, sizeof b, "BIT PERF");
+        else if (mood == MK_PESTA)  snprintf(b, sizeof b, "HNY 2027!");
       }
       oled.setCursor(tx, kecil ? i * 8 : 2 + i * 11); oled.print(b);
     }

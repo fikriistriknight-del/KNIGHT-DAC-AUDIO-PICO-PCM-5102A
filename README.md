@@ -1,9 +1,9 @@
-# KNIGHT DAC AI Hybrid (RP2040 / PCM5102A) — v0.8.7
+# KNIGHT DAC AI Hybrid (RP2040 / PCM5102A) — v0.9.1
 
 DAC USB Audio Class 2 berbasis Raspberry Pi Pico (RP2040) + PCM5102A: EQ 10 band, limiter, crossfeed, night mode,
 5 preset, layar OLED SSD1306, dan kontrol lewat WebUSB (PWA, `index.html`) atau serial (CDC).
 
-> **Status (PWA dan firmware 0.8.7; perubahan lihat `CHANGELOG.md`):**
+> **Status (PWA dan firmware 0.9.1; perubahan lihat `CHANGELOG.md`):**
 > - **Tes host**: jalankan `bash tests/run_tests.sh` (lihat "Menjalankan tes" di bawah). Jumlah tes bertambah tiap perubahan, jadi README tidak mencatat angkanya; hitungan terbaru ada di keluaran skrip dan di log job `host-tests` CI. Tes render OLED memakai Adafruit_GFX asli di host (bukan panel nyata).
 > - **Firmware**: status kompilasi ditentukan oleh **CI GitHub Actions** (job `build` di `.github/workflows/build.yml`, berjalan setelah `host-tests` lolos). Sebelum CI hijau, firmware dianggap **belum terverifikasi terkompilasi**. README ini tidak mengklaim sebaliknya.
 > - **Belum diuji**: hardware Pico, Web Controller di browser/WebUSB nyata, dan Cloud/Chat AI dengan API penyedia nyata. Daftar uji hardware: `docs/V070_HASIL_PENGUJIAN.md`.
@@ -23,9 +23,9 @@ Web v0.7.0 dengan firmware lama tetap berfungsi; halaman OLED menonaktifkan kont
 pio run -e pico
 ```
 Hasil UF2: `.pio/build/pico/firmware.uf2`. CI GitHub Actions (`.github/workflows/build.yml`) menjalankan tes host lalu
-dan, secara terpisah, membangun serta mengunggah artefak `knight-dac-v0.8.7.uf2`. UF2 tetap dibuat walau tes gagal: cek kedua job sebelum flash.
+dan, secara terpisah, membangun serta mengunggah artefak `knight-dac-v0.9.1.uf2`. UF2 tetap dibuat walau tes gagal: cek kedua job sebelum flash.
 
-**UF2:** tidak disimpan di repo. Ambil dari artefak CI (`knight-dac-v0.8.7-rp2040-uf2`) yang dibangun dari `platformio.ini` terkunci; BELUM diuji di hardware.
+**UF2:** tidak disimpan di repo. Ambil dari artefak CI (`knight-dac-v0.9.1-rp2040-uf2`) yang dibangun dari `platformio.ini` terkunci; BELUM diuji di hardware.
 
 ### Menjalankan tes
 Tes host (tanpa hardware). Butuh `g++`, Node >= 18, **jsdom** (tes DOM) dan **Adafruit-GFX-Library** asli (tes render OLED):
@@ -46,18 +46,52 @@ Skrip berakhir dengan `SEMUA TES HOST LOLOS` (kode keluar 0) atau `ADA TES GAGAL
 - Linux: mungkin perlu aturan udev agar browser boleh membuka perangkat USB.
 - **Halaman AI Center** (analyzer, EQ AI, Profil IEM, Assistant, Auto EQ): lihat `docs/PANDUAN_PENGGUNAAN.md`. Berkas `ai_center.js`, `iem_profile.js`, `assistant.js`, `adaptive_eq.js`, `ai_ctrl.js`, `ai_chat.js`, `kd_monitor.js` (dan `kd.js`, `kd.css`, `fx.js`, `eq_curve.js`, `spectrum.js`, `sw.js`, `manifest.json`, `icon-*.png`) harus di-host berdampingan dengan `index.html`. Belum diuji di browser/hardware nyata.
 
-## Wiring PCM5102A
+## Komponen yang dibutuhkan
+| Komponen | Jumlah | Keterangan |
+|---|---|---|
+| Raspberry Pi Pico (RP2040) | 1 | `board = pico` |
+| Modul DAC PCM5102A | 1 | output audio utama |
+| OLED SSD1306 128x64 I2C | 1 | alamat 0x3C |
+| IEM / headphone / amplifier | 1 | ke jack modul PCM5102A |
+| Kabel USB data | 1 | bukan kabel charge saja |
+| Kabel jumper | secukupnya | |
+
+Opsional (Audio Detection, GP26/GP27): 2x kapasitor 1 uF, 2x resistor 47 k, 4x resistor 100 k, 2x kapasitor 220 pF. Rangkaian dan **pengecekan tegangan wajib**: `docs/SKEMA_TDA1308_ADC.md`.
+
+## Wiring
+### PCM5102A
 | Pico | PCM5102A | Catatan |
 |---|---|---|
 | GP9 | DIN | data I2S |
 | GP10 | BCK | bit clock |
 | GP11 | LRCK | otomatis BCK+1 |
-| GND | **SCK** | SCK **ke GND** (PCM5102A membuat clock internal dari BCK) |
+| GND | **SCK** | SCK ke GND (clock internal dari BCK) |
 | 3V3 / GND | VIN / GND | catu daya |
-| GP18 / GP19 | — | opsional: PWM bawaan (L / R) |
 
-OLED SSD1306 (I2C0): **GP4 = SDA**, **GP5 = SCL**, alamat 0x3C.
 Pada modul PCM5102A umumnya: FLT/DEMP/FMT ke GND, XSMT ke 3V3 (lihat modul Anda).
+
+### OLED SSD1306 (I2C0)
+| Pico | OLED |
+|---|---|
+| GP4 (pin 6) | SDA |
+| GP5 (pin 7) | SCL |
+| 3V3 (pin 36) | VCC |
+| GND | GND |
+
+GP18 / GP19: opsional, PWM bawaan (L / R).
+
+## Kode kedip LED bawaan
+| Kedip | Arti |
+|---|---|
+| 1 | Data USB telat (underrun) |
+| 2 | DSP telat |
+| 3 | Buffer penuh |
+| 4 | Beban DSP berat |
+| 5 | Audio Detection menemukan masalah |
+| 6 | Baru reset otomatis (hang) |
+| 7 | OLED tidak terdeteksi |
+
+Tanpa error: redup saat diam, berdenyut saat musik. Kode 6 dan 7 hanya tampil di awal setelah menyala.
 
 ## Fitur utama
 EQ 10 band (31 Hz–16 kHz, ±12 dB), limiter SOFT/HARD, crossfeed, balance, pre-amp, night mode, soft-fade anti-pop,

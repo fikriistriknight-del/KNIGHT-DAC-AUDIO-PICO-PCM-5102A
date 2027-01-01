@@ -1,3 +1,8 @@
+## 0.9.1 (BELUM diuji di hardware)
+- LED bawaan Pico: berdenyut mengikuti musik, berkedip sebagai kode error.
+- 10 ekspresi Knight baru di OLED.
+- README: wiring OLED dan daftar komponen.
+
 ## 0.8.7
 - Daftar pilihan (select) di web mengikuti tema.
 

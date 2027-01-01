@@ -321,7 +321,7 @@ const parseRes = (t) => JSON.parse(t.slice('[[KD-RESULT '.length, -2));
   {
     const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8'), sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8'), src = fs.readFileSync(path.join(root, 'ai_ctrl.js'), 'utf8');
     CHECK(/<script src="\.\/ai_ctrl\.js"><\/script>/.test(html), 'index.html memuat ai_ctrl.js');
-    CHECK(/'\.\/ai_ctrl\.js'/.test(sw) && /knight-dac-rp2040-v0\.9\.0-special-2027'/.test(sw), 'sw.js: ai_ctrl.js di-precache, versi cache v0.9.0');
+    CHECK(/'\.\/ai_ctrl\.js'/.test(sw) && /knight-dac-rp2040-v0\.9\.1'/.test(sw), 'sw.js: ai_ctrl.js di-precache, versi cache v0.9.1');
     CHECK(/window\.__aictrl\s*=/.test(html) && /KnightAiCtrl\.create/.test(html), 'index.html membuat window.__aictrl lewat jembatan yang ada');
     CHECK(!/fetch\(|XMLHttpRequest|WebSocket|eval\(|new Function|localStorage|document\./.test(src), 'ai_ctrl.js: tanpa jaringan/eval/penyimpanan/DOM');
     CHECK(!/[\u0000]/.test(src), 'sumber bersih');
