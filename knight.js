@@ -29,16 +29,7 @@
     clearTimeout(timer); timer = setTimeout(() => { face.style.backgroundPositionX = '0%'; }, 4000);
     return true;
   };
-  const synth = window.speechSynthesis;
-  const speak = (t) => {
-    sayEl.textContent = t;
-    if (!synth) return;
-    synth.cancel();
-    const u = new SpeechSynthesisUtterance(t);
-    u.lang = 'id-ID'; u.pitch = 1.35; u.rate = 1.05;
-    u.onstart = () => state('bicara'); u.onend = u.onerror = () => state('siap');
-    synth.speak(u);
-  };
+  const speak = (t) => { sayEl.textContent = t; };
   const react = (i, lines, prio) => { if (!busy && show(M(i), prio)) speak(lines[Math.floor(Math.random() * lines.length)]); };
 
   // Sentuhan: letak dan gerakan jari menentukan reaksi.
@@ -65,7 +56,7 @@
 
   // Ngobrol: pakai penyedia, model, dan kunci API dari Pengaturan AI.
   const MOODS = { senang: 16, malu: 10, marah: 11, bangga: 13, haru: 14, curiga: 15, mikir: 19 };
-  const SYSTEM = 'Kamu Knight, kesatria kecil penjaga DAC Knight-DAC, teman ngobrol pengguna yang kamu panggil Master. Ceria, setia, sedikit jahil. Jawab sebagai Knight dalam bahasa Indonesia santai, maksimal 3 kalimat pendek, tanpa markdown atau emoji karena jawabanmu dibacakan. Awali dengan satu tag suasana: [senang] [malu] [marah] [bangga] [haru] [curiga] [mikir]. Kamu tidak bisa mengubah pengaturan DAC dari sini; untuk itu arahkan Master ke menu chat AI.';
+  const SYSTEM = 'Kamu Knight, kesatria kecil penjaga DAC Knight-DAC, teman ngobrol pengguna yang kamu panggil Master. Ceria, setia, sedikit jahil. Jawab sebagai Knight dalam bahasa Indonesia santai, maksimal 3 kalimat pendek, tanpa markdown atau emoji karena jawabanmu ditampilkan sebagai teks. Awali dengan satu tag suasana: [senang] [malu] [marah] [bangga] [haru] [curiga] [mikir]. Kamu tidak bisa mengubah pengaturan DAC dari sini; untuk itu arahkan Master ke menu chat AI.';
   const history = [];
   async function ask(text) {
     text = text.trim(); if (!text || busy) return;
@@ -92,7 +83,6 @@
     if (rec) { rec.stop(); return; }
     if (!SR) { sayEl.textContent = 'Browser ini belum bisa mengenali suara. Pakai Chrome, atau ketik pesanmu.'; return; }
     if (busy) return;
-    if (synth) synth.cancel();
     rec = new SR(); rec.lang = 'id-ID'; rec.interimResults = false;
     rec.onresult = (e) => { input.value = e.results[0][0].transcript; ask(input.value); };
     rec.onerror = (e) => { sayEl.textContent = e.error === 'not-allowed' ? 'Izinkan mikrofon di pengaturan browser dulu, Master.' : 'Aku belum dengar jelas. Tekan Bicara lagi.'; };
