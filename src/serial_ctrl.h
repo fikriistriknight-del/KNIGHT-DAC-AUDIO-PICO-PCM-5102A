@@ -459,6 +459,16 @@ private:
       sendLine(io, isWeb, out);
       return;
     }
+    if (strcmp(cmd, "MOOD") == 0 && nTok >= 2) {
+      int32_t m = 0;
+      if (!argInt(io, isWeb, "MOOD", tok[1], &m)) return;
+      if (m < 0 || m >= MK_COUNT) { sendLine(io, isWeb, "ERR: MOOD di luar jangkauan"); return; }
+      g_webMood = (uint8_t)m;
+      g_webMoodUntil = (millis() + 4000U) | 1U;
+      ui.wakeFromSleep();
+      sendLine(io, isWeb, "OK: mood");
+      return;
+    }
     if (strcmp(cmd, "VID") == 0 && nTok >= 2) {
       if (strcmp(tok[1], "PLAY") == 0 || strcmp(tok[1], "play") == 0) {
         int32_t pos = 0;

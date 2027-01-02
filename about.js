@@ -2,7 +2,7 @@
 // Murni UI: tidak menyentuh jalur kontrol perangkat/audio. Markup dialog ada statis di index.html (#kdAbout); modul ini hanya mengatur perilaku.
 (function (root, factory) { if (typeof module === 'object' && module.exports) module.exports = factory(); else root.KnightAbout = factory(); })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
-  const SUPPORT = 'claude/chatgpt/gemini';
+  const SUPPORT = 'claude/gemini';
   const DEVELOPER = 'Siknight? (Fikry)';
 
   // Teks versi dari #sideVer (versi firmware, kosong bila belum terhubung) + versi PWA dari <meta name="kd-version">. Tidak mengarang.

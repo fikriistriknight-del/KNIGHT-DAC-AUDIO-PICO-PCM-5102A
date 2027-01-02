@@ -6,6 +6,8 @@ static char g_oledText[41];          // v0.8.6: teks ketikan untuk OLED (tidak d
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
+static uint8_t g_webMood = 0;
+static uint32_t g_webMoodUntil = 0;
 static bool g_vidOn = false;        // video rahasia sedang diputar
 static uint32_t g_vidStartMs = 0;
 

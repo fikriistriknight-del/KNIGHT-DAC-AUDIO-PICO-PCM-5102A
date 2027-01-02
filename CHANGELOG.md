@@ -1,3 +1,8 @@
+## 0.9.2 (BELUM diuji di hardware)
+- 20 ekspresi Knight baru (total 40).
+- Kartu Knight di web: sentuh/goyang, OLED ikut (perintah MOOD).
+- Teks Support: ChatGPT dihapus.
+
 ## 0.9.1 (BELUM diuji di hardware)
 - LED bawaan Pico: berdenyut mengikuti musik, berkedip sebagai kode error.
 - 10 ekspresi Knight baru di OLED.

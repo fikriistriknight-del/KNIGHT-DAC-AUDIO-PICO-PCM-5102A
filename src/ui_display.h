@@ -582,6 +582,9 @@ private:
     OledCtx cx; fillCtx(cx);
     mood = mkx.step(millis(), mood, playing, g_shared.hostMuted.load(), (uint8_t)g_shared.hostVolPct.load(), vl > vr ? vl : vr,
                     g_kad.on && g_kad.fault, g_hpBatt.fresh(millis()) && g_hpBatt.pct < 15, cx.bitPerfect, g_vidOn);
+    // 0.9.2: ekspresi kiriman web (sentuh/goyang). Panik tetap diutamakan.
+    if (g_webMoodUntil && (int32_t)(g_webMoodUntil - millis()) <= 0) g_webMoodUntil = 0;
+    if (g_webMoodUntil && mood != MK_PANIK1 && mood != MK_PANIK2) mood = g_webMood;
   }
 
   // 0.8.1: isi satu baris maskot (maks 10 huruf agar muat di kolom 64 px)
@@ -623,7 +626,8 @@ private:
                                                 maskot_bingung1, maskot_bingung2, maskot_mencari1, maskot_mencari2,
                                                 maskot_beraksi1, maskot_beraksi2, maskot_siaga1, maskot_siaga2,
                                                 maskot_senang, maskot_love, maskot_wink, maskot_kaget, maskot_sedih, maskot_ssst,
-                                                maskot_musik1, maskot_musik2, maskot_lapar, maskot_keren, maskot_pesta };
+                                                maskot_musik1, maskot_musik2, maskot_lapar, maskot_keren, maskot_pesta,
+                                                maskot_pusing, maskot_terbalik, maskot_rebahan, maskot_dicas, maskot_kepanasan, maskot_kedinginan, maskot_pagi, maskot_malam, maskot_dadah, maskot_geli, maskot_malu, maskot_marah, maskot_ngambek, maskot_bangga, maskot_terharu, maskot_curiga, maskot_ngakak, maskot_makan, maskot_ngeteh, maskot_mikir };
     const OledCfg& c = g_sysCfg.oled;
     const bool kecil = mkMode(c) == MKM_KECIL, kanan = mkRight(c);
     OledCtx cx; fillCtx(cx);

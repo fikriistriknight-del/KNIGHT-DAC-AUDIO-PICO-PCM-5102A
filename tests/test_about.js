@@ -21,7 +21,7 @@ function make(o) {
 CHECK(About.versionText('FW v1.2.3', '0.8.0-dev') === 'PWA v0.8.0-dev • FW v1.2.3', 'versi: PWA + firmware dari #sideVer');
 CHECK(About.versionText('', '0.8.0-dev') === 'PWA v0.8.0-dev • firmware: belum terhubung', 'versi: firmware kosong -> "belum terhubung" (tidak dikarang)');
 CHECK(About.versionText('  ', '') === 'firmware: belum terhubung', 'versi: tanpa meta PWA tidak memalsukan angka');
-CHECK(About.DEVELOPER === 'Siknight? (Fikry)' && About.SUPPORT === 'claude/chatgpt/gemini', 'konstanta developer & support');
+CHECK(About.DEVELOPER === 'Siknight? (Fikry)' && About.SUPPORT === 'claude/gemini', 'konstanta developer & support');
 
 { // buka lewat tombol logo
   const { els, api } = make({ fw: 'FW v1.0.0' });
