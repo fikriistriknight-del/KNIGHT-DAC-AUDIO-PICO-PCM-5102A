@@ -17,6 +17,7 @@
 #include "maskot_knight_extra.h"
 #include "maskot_logic.h"
 #include "video_2027.h"
+#include "burnin.h"
 #include "crash_info.h"
 #include "kad_view.h"
 
@@ -222,6 +223,7 @@ public:
         tempWakeForVol = true;
         applyOrientationAndBrightness(false);
       } else if (isDimmed) {
+        isDimmed = false;            // agar bisa meredup lagi
         applyOrientationAndBrightness(false);
       }
     }
@@ -606,7 +608,7 @@ private:
   }
 
   // Maskot 32x32 diperkecil dari gambar 64x64 (piksel menyala bila >= 3 dari 4)
-  void drawMiniBitmap(int x0, const unsigned char* bmp) {
+  void drawMiniBitmap(int x0, const unsigned char* bmp, int dy = 0) {
     for (int y = 0; y < 32; y++) {
       for (int x = 0; x < 32; x++) {
         int c = 0;
@@ -614,11 +616,12 @@ private:
           const int sx = 2 * x + (k & 1), sy = 2 * y + (k >> 1);
           c += (pgm_read_byte(bmp + sy * 8 + sx / 8) >> (7 - (sx & 7))) & 1;
         }
-        if (c >= 3) oled.drawPixel(x0 + x, y, SSD1306_WHITE);
+        if (c >= 3) oled.drawPixel(x0 + x, y + dy, SSD1306_WHITE);
       }
     }
   }
 
+  BurnIn burn;
   void drawMaskot() {
     static const unsigned char* const BMP[] = { maskot_normal, maskot_kedip, maskot_panik1, maskot_panik2,
                                                 maskot_ngantuk, maskot_tidur1, maskot_tidur2,
@@ -629,11 +632,14 @@ private:
                                                 maskot_musik1, maskot_musik2, maskot_lapar, maskot_keren, maskot_pesta,
                                                 maskot_pusing, maskot_terbalik, maskot_rebahan, maskot_dicas, maskot_kepanasan, maskot_kedinginan, maskot_pagi, maskot_malam, maskot_dadah, maskot_geli, maskot_malu, maskot_marah, maskot_ngambek, maskot_bangga, maskot_terharu, maskot_curiga, maskot_ngakak, maskot_makan, maskot_ngeteh, maskot_mikir };
     const OledCfg& c = g_sysCfg.oled;
-    const bool kecil = mkMode(c) == MKM_KECIL, kanan = mkRight(c);
+    const bool kecil = mkMode(c) == MKM_KECIL;
+    const BurnFrame bf = burn.step(millis(), mkRight(c), kecil ? 34 : 66, 0, kecil ? 32 : 64, maskotPanik());
+    const bool kanan = bf.kanan;
     OledCtx cx; fillCtx(cx);
-    if (kecil) drawMiniBitmap(kanan ? 96 : 0, BMP[mood]);
-    else       oled.drawBitmap(kanan ? 64 : 0, 0, BMP[mood], 64, 64, SSD1306_WHITE);
-    const int tx = kecil ? (kanan ? 0 : 34) : (kanan ? 0 : 66);
+    if (kecil) drawMiniBitmap(kanan ? 96 : 0, BMP[mood], bf.y);
+    else       oled.drawBitmap(kanan ? 64 : 0, bf.y, BMP[mood], 64, 64, SSD1306_WHITE);
+    if (kecil) oled.fillRect(0, 32, 128, 32, SSD1306_BLACK);
+    const int tx = bf.tx;
     bool adaStatus = false;
     for (int i = 0; i < 4; i++) if (mkRow(c, i) == MKI_STATUS) adaStatus = true;
     for (int i = 0; i < 4; i++) {
@@ -664,8 +670,8 @@ private:
       if (vu) { drawBar(0, 34, 128, 9, l, -1); drawBar(0, 45, 128, 9, r, -1); }
       printItem(0, 56, cx.bitPerfect ? OLED_I_PROT : OLED_I_DSPFLAGS, cx);
     } else if (vu) {
-      drawBar(kanan ? 0 : 66, 46, 62, 7, l, -1);
-      drawBar(kanan ? 0 : 66, 56, 62, 7, r, -1);
+      drawBar(tx, 46, 62, 7, l, -1);
+      drawBar(tx, 56, 62, 7, r, -1);
     }
   }
 

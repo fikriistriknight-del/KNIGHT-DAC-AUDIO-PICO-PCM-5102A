@@ -8,7 +8,7 @@ mkdir -p .build-tests
 # Fase 9: salinan flash_storage.h tanpa include TinyUSB agar bisa dites di host (isi lain identik)
 sed '/#include "usb_audio_hid.h"/d' src/flash_storage.h > .build-tests/flash_storage_host.h
 rc=0
-for t in test_clock test_clocksync test_ai test_analyzer test_ring test_dsp test_flash_migrate test_oled_cfg test_cmd_parse test_perf_protect test_edge_diag test_edge_legacy_model test_kad test_anti_click test_rate_vu test_hang test_led; do
+for t in test_clock test_clocksync test_ai test_analyzer test_ring test_dsp test_flash_migrate test_oled_cfg test_cmd_parse test_perf_protect test_edge_diag test_edge_legacy_model test_kad test_anti_click test_rate_vu test_hang test_led test_burnin; do
   echo "== $t =="
   $CXX $FLAGS -o .build-tests/$t tests/$t.cpp
   ./.build-tests/$t || rc=1

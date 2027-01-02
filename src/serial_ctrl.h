@@ -323,6 +323,17 @@ private:
       return;
     }
 
+    if (strcmp(cmd, "PRESET") == 0 && nTok >= 2) {   // baca satu slot tanpa memuatnya
+      int i; if (!argSlot(io, isWeb, "PRESET", tok[1], &i)) return;
+      const DapConfig& d = g_presets[i].dap; char j[420];
+      int n = snprintf(j, sizeof j, "{\"t\":\"preset\",\"i\":%d,\"eq\":[", i);
+      for (int b = 0; b < EQ_BAND_COUNT; b++) n += snprintf(j + n, sizeof j - n, b ? ",%d" : "%d", (int)d.eqGain01dB[b]);
+      snprintf(j + n, sizeof j - n, "],\"eqEn\":%d,\"preEn\":%d,\"pre\":%d,\"balEn\":%d,\"bal\":%d,\"cfEn\":%d,\"cf\":%u,\"ngtEn\":%d,\"ngt\":%u,\"limEn\":%d,\"limM\":%u,\"limTh\":%d,\"fadeEn\":%d,\"fadeMs\":%u,\"byp\":%d}",
+        d.eqEnabled, d.preampEnabled, d.preamp01dB, d.balanceEnabled, d.balance01dB, d.crossfeedEnabled, d.crossfeedLevelPct,
+        d.nightEnabled, d.nightIntensityPct, d.limiterEnabled, (unsigned)d.limiterMode, d.limiterThresh01dB, d.softFadeEnabled, d.softFadeMs, d.bitPerfectBypass);
+      sendLine(io, isWeb, j); return;
+    }
+
     // Bantuan & Status Teks
     if (strcmp(cmd, "HELP") == 0 || strcmp(cmd, "?") == 0) {
       printHelp(io, isWeb);

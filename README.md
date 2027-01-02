@@ -1,9 +1,9 @@
-# KNIGHT DAC AI Hybrid (RP2040 / PCM5102A) — v0.9.2
+# KNIGHT DAC AI Hybrid (RP2040 / PCM5102A) — v0.9.4
 
 DAC USB Audio Class 2 berbasis Raspberry Pi Pico (RP2040) + PCM5102A: EQ 10 band, limiter, crossfeed, night mode,
 5 preset, layar OLED SSD1306, dan kontrol lewat WebUSB (PWA, `index.html`) atau serial (CDC).
 
-> **Status (PWA dan firmware 0.9.2; perubahan lihat `CHANGELOG.md`):**
+> **Status (PWA dan firmware 0.9.4; perubahan lihat `CHANGELOG.md`):**
 > - **Tes host**: jalankan `bash tests/run_tests.sh` (lihat "Menjalankan tes" di bawah). Jumlah tes bertambah tiap perubahan, jadi README tidak mencatat angkanya; hitungan terbaru ada di keluaran skrip dan di log job `host-tests` CI. Tes render OLED memakai Adafruit_GFX asli di host (bukan panel nyata).
 > - **Firmware**: status kompilasi ditentukan oleh **CI GitHub Actions** (job `build` di `.github/workflows/build.yml`, berjalan setelah `host-tests` lolos). Sebelum CI hijau, firmware dianggap **belum terverifikasi terkompilasi**. README ini tidak mengklaim sebaliknya.
 > - **Belum diuji**: hardware Pico, Web Controller di browser/WebUSB nyata, dan Cloud/Chat AI dengan API penyedia nyata. Daftar uji hardware: `docs/V070_HASIL_PENGUJIAN.md`.
@@ -23,9 +23,9 @@ Web v0.7.0 dengan firmware lama tetap berfungsi; halaman OLED menonaktifkan kont
 pio run -e pico
 ```
 Hasil UF2: `.pio/build/pico/firmware.uf2`. CI GitHub Actions (`.github/workflows/build.yml`) menjalankan tes host lalu
-dan, secara terpisah, membangun serta mengunggah artefak `knight-dac-v0.9.2.uf2`. UF2 tetap dibuat walau tes gagal: cek kedua job sebelum flash.
+dan, secara terpisah, membangun serta mengunggah artefak `knight-dac-v0.9.4.uf2`. UF2 tetap dibuat walau tes gagal: cek kedua job sebelum flash.
 
-**UF2:** tidak disimpan di repo. Ambil dari artefak CI (`knight-dac-v0.9.2-rp2040-uf2`) yang dibangun dari `platformio.ini` terkunci; BELUM diuji di hardware.
+**UF2:** tidak disimpan di repo. Ambil dari artefak CI (`knight-dac-v0.9.4-rp2040-uf2`) yang dibangun dari `platformio.ini` terkunci; BELUM diuji di hardware.
 
 ### Menjalankan tes
 Tes host (tanpa hardware). Butuh `g++`, Node >= 18, **jsdom** (tes DOM) dan **Adafruit-GFX-Library** asli (tes render OLED):

@@ -32,7 +32,7 @@
   const synth = window.speechSynthesis;
   const speak = (t) => {
     sayEl.textContent = t;
-    return; // suara dimatikan
+    if (!synth) return;
     synth.cancel();
     const u = new SpeechSynthesisUtterance(t);
     u.lang = 'id-ID'; u.pitch = 1.35; u.rate = 1.05;

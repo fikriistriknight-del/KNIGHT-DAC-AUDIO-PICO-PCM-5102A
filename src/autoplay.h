@@ -63,7 +63,7 @@ static inline void usbStallRecover(uint32_t now) {
     return;
   }
   if (!g_shared.streamActive.load() || TinyUSBDevice.suspended()) { g_lastRxMs = now; return; }
-  if ((uint32_t)(now - g_lastRxMs) < 3000U) { if (g_diag.rxBytes.load()) used = false; return; }
+  if ((uint32_t)(now - g_lastRxMs) < 8000U) { if (g_diag.rxBytes.load()) used = false; return; }
   if (used) return;
   used = true; detached = true; offAt = now;
   g_shared.streamActive.store(false);

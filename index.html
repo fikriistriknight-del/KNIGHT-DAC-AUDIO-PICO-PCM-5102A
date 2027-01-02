@@ -3,7 +3,7 @@
 <html lang="id">
 <head>
   <meta charset="UTF-8" />
-  <meta name="kd-version" content="0.9.2" />
+  <meta name="kd-version" content="0.9.4" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="theme-color" content="#0a0f1e" />
   <title>KNIGHT DAC // RP2040</title>
@@ -912,11 +912,16 @@
   // BANGUN 10-BAND SLIDER VERTIKAL ANTI-SCROLL (POINTER EVENTS + TOUCH LOCK)
   // ==========================================================================
   // v0.5.7: format ringkas ("0" bukan "0.0"); bila baris > 56 byte (FIFO RX vendor hanya 64 B) kirim per band (EQB)
+  let eqSent = null;
+  const presetGot = [];
   function sendEqAll() {
     const f = (v) => String(Number(((v || 0) / 10).toFixed(1)));
     const line = 'EQ ' + state.eq.map(f).join(' ');
+    const prev = eqSent; eqSent = state.eq.slice();
     if (line.length <= 56) { sendCmd(line); return; }
-    state.eq.forEach((v, i) => sendCmd(`EQB ${i + 1} ${f(v)}`));
+    let n = 0;
+    state.eq.forEach((v, i) => { if (!prev || prev[i] !== v) { n++; sendCmd(`EQB ${i + 1} ${f(v)}`); } });
+    if (!n) sendCmd('EQ ON');
   }
   const sendEqThrottled = throttle(() => { sendEqAll(); }, 45);
 
@@ -1439,6 +1444,7 @@
         if (restoring) restoreRejects.push(line);
       } else if (line.indexOf('DITUNDA') >= 0 && line.startsWith('OK')) {
         autoSaveDeferred = true;
+        showToast('DISIMPAN SETELAH MUSIK BERHENTI, JANGAN CABUT DULU');
         $('autoSaveBar').classList.add('pending');
         $('autoSaveStatus').textContent = 'DITUNDA (MUSIK DIPUTAR)';
       } else if (line.startsWith('OK: Auto-save tersimpan') || line.startsWith('OK: Tersimpan')) {
@@ -1451,11 +1457,14 @@
     try {
       const msg = JSON.parse(line);
       if (window.__kd) window.__kd.emit(msg.t, msg);
-      if (msg.t === 'sys') {
+      if (msg.t === 'preset') {
+        presetGot[msg.i] = msg;
+      } else if (msg.t === 'sys') {
         renderSys(msg);
       } else if (msg.t === 'state') {
         const prevSr = state.sr;
         state = msg;
+        eqSent = Array.isArray(msg.eq) ? msg.eq.slice() : null;
         if (Array.isArray(state.eq) && state.eq.length !== 10 && !window.eqWarned) {
           window.eqWarned = true;
           alert('Firmware di Pico ' + state.eq.length + ' band, web app 10 band. Flash UF2 yang sesuai.');
@@ -1845,12 +1854,13 @@
 
   $('btnSaveFlash').onclick = () => {
     sendCmd(`SAVE ${state.preset + 1}`);
-    markSavedImmediately('TERSIMPAN');
-    showToast(`TERSIMPAN KE FLASH SLOT ${state.preset + 1}`);
+    markSavedImmediately('MENYIMPAN...');
+    showToast(`MENYIMPAN KE SLOT ${state.preset + 1}`);
   };
 
   $('btnDeletePreset').onclick = () => {
     const slot = state.preset + 1;
+    if (!confirm(`Hapus slot ${slot} ke default?`)) return;
     sendCmd(`DEL ${slot}`);
     setTimeout(() => sendCmd('GET_STATE'), 60);
     markSavedImmediately('DIHAPUS KE DEFAULT');
@@ -1858,19 +1868,25 @@
   };
 
   $('btnResetAll').onclick = () => {
+    if (!confirm('Reset SEMUA preset ke default? Tidak bisa dibatalkan.')) return;
     sendCmd('RESET');
     setTimeout(() => sendCmd('GET_STATE'), 70);
     markSavedImmediately('SEMUA DIRESET');
     showToast('SEMUA PRESET DIRESET');
   };
 
-  $('btnExportJson').onclick = () => {
-    const blob = new Blob([JSON.stringify({ ...state, fwVersion: state.ver || '', backupFormat: 2 }, null, 2)], { type: 'application/json' });
+  $('btnExportJson').onclick = async () => {
+    presetGot.length = 0;
+    if (device && device.opened) {
+      for (let i = 1; i <= 5; i++) await sendCmd(`PRESET ${i}`);
+      await sleepMs(600);
+    }
+    const blob = new Blob([JSON.stringify({ ...state, fwVersion: state.ver || '', backupFormat: 3, presets: presetGot.slice() }, null, 2)], { type: 'application/json' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
     a.download = 'knight-dac-10band-backup.json';
     a.click();
-    showToast('BACKUP JSON DIUNDUH');
+    showToast(presetGot.filter(Boolean).length === 5 ? 'BACKUP 5 PRESET DIUNDUH' : 'BACKUP HANYA PRESET AKTIF');
   };
 
   $('btnImportJson').onclick = () => $('fileImport').click();
@@ -1946,6 +1962,18 @@
       restoreCmds.push(`BRI ${state.bri}`);
       restoreCmds.push(`ROT ${state.rot ? 180 : 0}`);
 
+      const others = [];
+      (Array.isArray(data.presets) ? data.presets : []).forEach((p, i) => {
+        if (!p || i === targetSlot || i > 4 || !Array.isArray(p.eq)) return;
+        const d = (v) => (Number(v || 0) / 10).toFixed(1), on = (v) => (v ? 'ON' : 'OFF');
+        others.push(`P${i + 1}`);
+        p.eq.slice(0, 10).forEach((v, b) => others.push(`EQB ${b + 1} ${d(v)}`));
+        others.push(`EQ ${on(p.eqEn)}`, `PRE ${d(p.pre)}`, `PRE ${on(p.preEn)}`, `BAL ${d(p.bal)}`, `BAL ${on(p.balEn)}`,
+          `CF ${Number(p.cf)}`, `CF ${on(p.cfEn)}`, `NIGHT ${Number(p.ngt)}`, `NIGHT ${on(p.ngtEn)}`,
+          `LIM ${p.limEn ? (p.limM === 2 ? 'HARD' : 'SOFT') : 'OFF'}`, `LIMTH ${d(p.limTh)}`,
+          `FADE ${Number(p.fadeMs)}`, `FADE ${on(p.fadeEn)}`, `BYP ${on(p.byp)}`);
+      });
+      restoreCmds.unshift(...others);
       for (const cmd of restoreCmds) {
         await sendCmd(cmd);
         await sleepMs(18);
@@ -2433,5 +2461,6 @@
 <!-- Harus setelah skrip utama: keduanya butuh window.__kd -->
 <script src="./efek.js"></script>
 <script src="./kad_oled.js"></script>
+<script src="./extra.js"></script>
 </body>
 </html>

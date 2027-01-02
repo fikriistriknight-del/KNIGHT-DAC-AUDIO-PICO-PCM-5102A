@@ -66,7 +66,7 @@ struct Fx5State {
     env = fast = slow = 0; avTgt = mdTgt = 65536; lo[0] = lo[1] = hi[0] = hi[1] = 0;
   }
 
-  void process(int32_t& l, int32_t& r, bool night, uint32_t volPct) {
+  void process(int32_t& l, int32_t& r, bool night, uint32_t volPct, uint32_t sr = 48000) {
     const uint32_t on = g_fx5Bits;
     if (on == 0) { if (avGain != 65536 || mdGain != 65536 || head != 65536) release(l, r); return; }
     const bool micro = night && (on & FX5_MICRO);
@@ -108,8 +108,8 @@ struct Fx5State {
       int32_t* s[2] = { &l, &r };
       for (int c = 0; c < 2; c++) {
         const int32_t x = *s[c];
-        lo[c] += fx5Mul(x - lo[c], 1029);
-        hi[c] += fx5Mul(x - hi[c], 35000);
+        lo[c] += fx5Mul(x - lo[c], sr >= 88200U ? 517 : 1029);
+        hi[c] += fx5Mul(x - hi[c], sr >= 88200U ? 20780 : 35000);
         *s[c] = fx5Sat((int64_t)x + fx5Gain(lo[c], q * 650) + fx5Gain(x - hi[c], q * 270));
       }
     }

@@ -1,3 +1,11 @@
+## 0.9.4 (BELUM diuji di hardware)
+- Penanda versi firmware, PWA, cache, dan dokumen dinaikkan ke 0.9.4.
+
+## 0.9.3 (BELUM diuji di hardware)
+- Notifikasi versi baru dan peringatan beda versi web/firmware.
+- Setelan OLED ikut backup/pulihkan.
+- Galeri ekspresi dan statistik dengar.
+
 ## 0.9.2 (BELUM diuji di hardware)
 - 20 ekspresi Knight baru (total 40).
 - Kartu Knight di web: sentuh/goyang, OLED ikut (perintah MOOD).

@@ -1,4 +1,4 @@
-# Panduan penggunaan — Knight-DAC AI Hybrid v0.9.2
+# Panduan penggunaan — Knight-DAC AI Hybrid v0.9.4
 Semua fitur AI ada di tab **AI** pada PWA (Chrome/Edge desktop, atau Chrome Android + OTG). Status: belum diuji di browser/hardware nyata.
 
 ## Prinsip

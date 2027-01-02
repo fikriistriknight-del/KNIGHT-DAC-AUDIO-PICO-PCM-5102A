@@ -376,6 +376,17 @@ public:
       return;
     }
 
+    // Bypass proteksi tetap memakai preamp & balance supaya volume tidak melonjak.
+    auto keep = [&](int32_t x, int32_t bal) -> int32_t {
+      int64_t v = x;
+      if (cfg.preampEnabled)  v = mul32((int32_t)v, p.preampQ16) >> 16;
+      if (v > 2147483647LL) v = 2147483647LL; else if (v < -2147483647LL) v = -2147483647LL;
+      if (cfg.balanceEnabled) v = mul32((int32_t)v, bal) >> 16;
+      return (int32_t)v;
+    };
+    const int32_t safeL = protReq || protW > 0 ? keep(rawL, p.balLeftQ16) : rawL;
+    const int32_t safeR = protReq || protW > 0 ? keep(rawR, p.balRightQ16) : rawR;
+
     // ---- Bobot crossfade proteksi (bergerak linear ~8 ms) ----
     const int32_t wTarget = protReq ? 65536 : 0;
     if (protW < wTarget) {
@@ -388,9 +399,9 @@ public:
 
     if (protW >= 65536) {          // bypass penuh: DSP tidak dijalankan sama sekali
       wasBypassed = true;
-      outL32 = rawL;
-      outR32 = rawR;
-      updateTelemetry(targetPlay ? shl32(inL24, 4) : 0, targetPlay ? shl32(inR24, 4) : 0, 0);
+      outL32 = safeL;
+      outR32 = safeR;
+      updateTelemetry(safeL >> 4, safeR >> 4, 0);
       return;
     }
 
@@ -464,7 +475,7 @@ public:
       sR = clamp64ToDsp(mul32(sR, gainCompQ16) >> 16);
     }
 
-    fx5.process(sL, sR, cfg.nightEnabled, g_shared.hostVolPct.load(std::memory_order_relaxed));
+    fx5.process(sL, sR, cfg.nightEnabled, g_shared.hostVolPct.load(std::memory_order_relaxed), currentSampleRate);
 
     if (cfg.balanceEnabled) {
       sL = clamp64ToDsp(mul32(sL, p.balLeftQ16) >> 16);
@@ -520,8 +531,8 @@ public:
       // Crossfade DSP <-> bypass (kombinasi konveks => tidak mungkin melebihi rentang int32 / clipping)
       const int64_t w  = protW;
       const int64_t iw = 65536 - w;
-      outL32 = (int32_t)((mul32(dspL, iw) + mul32(rawL, w)) >> 16);
-      outR32 = (int32_t)((mul32(dspR, iw) + mul32(rawR, w)) >> 16);
+      outL32 = (int32_t)((mul32(dspL, iw) + mul32(safeL, w)) >> 16);
+      outR32 = (int32_t)((mul32(dspR, iw) + mul32(safeR, w)) >> 16);
     } else {
       outL32 = dspL;
       outR32 = dspR;

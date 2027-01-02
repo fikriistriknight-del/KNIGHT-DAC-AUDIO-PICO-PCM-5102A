@@ -226,6 +226,22 @@ html:not([data-fx="full"]) .fx-aura, html:not([data-fx="full"]) .fx-thumb { disp
 .kpi .v.fx-skel { position: relative; color: transparent; }
 .kpi .v.fx-skel::after { content: ""; position: absolute; left: 0; top: 50%; width: 3.4em; height: .8em; margin-top: -.4em; border-radius: 6px; background: var(--line); opacity: .6; }
 html[data-fx="full"] .kpi .v.fx-skel::after { animation: fx-sk 1.4s ease-in-out infinite; }
+/* gerak kontrol DAC: hanya pada mode efek penuh */
+@keyframes kd-press { 0% { transform: scale(.92); } 60% { transform: scale(1.06); } 100% { transform: scale(1); } }
+@keyframes kd-breathe { 50% { transform: scale(1.05); } }
+@keyframes kd-rise { from { opacity: 0; transform: translateY(18px) scaleY(.9); } }
+html[data-fx="full"] #btnConnect.btn-primary { animation: kd-breathe 2.4s ease-in-out infinite; }
+html[data-fx="full"] .preset-btn.active { animation: kd-press .38s cubic-bezier(.3, 1.4, .5, 1); }
+html[data-fx="full"] .card.show .eq-col { animation: kd-rise .42s cubic-bezier(.2, .8, .2, 1) backwards; }
+html[data-fx="full"] .eq-col:nth-child(2) { animation-delay: 25ms !important; } html[data-fx="full"] .eq-col:nth-child(3) { animation-delay: 50ms !important; }
+html[data-fx="full"] .eq-col:nth-child(4) { animation-delay: 75ms !important; } html[data-fx="full"] .eq-col:nth-child(5) { animation-delay: 100ms !important; }
+html[data-fx="full"] .eq-col:nth-child(6) { animation-delay: 125ms !important; } html[data-fx="full"] .eq-col:nth-child(7) { animation-delay: 150ms !important; }
+html[data-fx="full"] .eq-col:nth-child(8) { animation-delay: 175ms !important; } html[data-fx="full"] .eq-col:nth-child(9) { animation-delay: 200ms !important; }
+html[data-fx="full"] .eq-col:nth-child(10) { animation-delay: 225ms !important; }
+html[data-fx="full"] .eq-col { transition: transform .18s cubic-bezier(.3, 1.4, .5, 1), border-color .18s; }
+html[data-fx="full"] .eq-col.dragging { transform: translateY(-4px) scale(1.04); }
+html[data-fx="full"] .toast { transition: opacity .2s, transform .34s cubic-bezier(.3, 1.6, .5, 1); }
+
 /* tab tersembunyi / efek mati */
 html.fx-hidden *, html.fx-hidden *::before, html.fx-hidden *::after { animation-play-state: paused !important; }
 html[data-fx="off"] *, html[data-fx="off"] *::before, html[data-fx="off"] *::after { transition: none !important; animation: none !important; }
